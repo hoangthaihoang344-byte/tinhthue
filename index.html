@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
@@ -469,10 +469,11 @@
           <span style="margin-left:auto; font-size:12px; color:var(--text3);" id="row_count">0 ngày</span>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin:12px 16px -2px; gap:10px; flex-wrap:wrap;">
-          <div class="tabs" style="margin:0; flex:1; min-width:300px;">
+          <div class="tabs" style="margin:0; flex:1; min-width:340px;">
             <button class="tab-btn active" onclick="switchTab('table', this)">📊 Bảng kê</button>
             <button class="tab-btn" onclick="switchTab('preview', this)">📄 Bản in tháng</button>
             <button class="tab-btn" onclick="switchTab('quy', this)">🏛️ Tính theo Quý</button>
+            <button class="tab-btn" onclick="switchTab('bosung', this)" style="color:#b45309; font-weight:700;">📝 Nộp Bổ Sung</button>
           </div>
           <div style="display:flex; align-items:center; gap:6px; background:#eff6ff; border:1.5px solid #2563eb; padding:5px 12px; border-radius:8px;">
             <span style="font-size:12px; font-weight:700; color:#2563eb;">🗓️ Lọc tháng:</span>
@@ -590,6 +591,162 @@
               <button class="btn btn-green" onclick="luuQuyVaoLichSu()">💾 Lưu Quý này vào lịch sử</button>
               <button class="btn btn-ghost" onclick="xemLichSuQuy()">📜 Lịch sử các Quý đã đóng</button>
               <button class="btn btn-ghost" onclick="xuatCSVQuy()">📊 Xuất file Excel (.CSV) Quý</button>
+            </div>
+          </div>
+
+          <!-- TAB NOP BO SUNG QUY -->
+          <div id="tab_bosung" class="tab-content">
+            <!-- TỔNG QUAN NHANH 3 QUÝ -->
+            <div style="background:linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border:1.5px solid #f59e0b; border-radius:var(--radius); padding:14px 16px; margin-bottom:14px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <div>
+                  <strong style="font-size:14px; color:#92400e;">⚡ KÊ KHAI DOANH THU &amp; NỘP THUẾ BỔ SUNG (100% GHI VÀO TIỀN MẶT)</strong>
+                  <div style="font-size:12px; color:#b45309;">Không cộng vào số cũ — Chuyển khoản = 0đ (vì số ngân hàng đã cố định), tự động rải vào Tiền mặt các tháng &amp; các ngày.</div>
+                </div>
+                <button class="btn btn-primary" style="background:#d97706; font-size:12px; padding:7px 12px;" onclick="phanBoTatCa3Quy()">
+                  🎲 Phân bổ lại cả 3 Quý
+                </button>
+              </div>
+
+              <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px;" id="bs_overview_cards">
+                <!-- Sẽ được render bằng JS -->
+              </div>
+            </div>
+
+            <!-- THANH CHỌN QUÝ & NHẬP SỐ TIỀN QUÝ -->
+            <div style="background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius); padding:14px 16px; margin-bottom:16px;">
+              <div style="display:grid; grid-template-columns: 180px 120px 1fr auto; gap:10px; align-items:end;">
+                <div>
+                  <label style="margin-bottom:4px;">Chọn Quý bổ sung</label>
+                  <select id="bs_sel_quy" onchange="onChangeQuyBoSung()" style="width:100%; padding:9px 10px; border:1.5px solid var(--border); border-radius:8px; font-weight:700; font-size:13px; outline:none; background:white; color:#1e3a5f;">
+                    <option value="1" selected>Quý 1 (Tháng 1 - 2 - 3)</option>
+                    <option value="2">Quý 2 (Tháng 4 - 5 - 6)</option>
+                    <option value="3">Quý 3 (Tháng 7 - 8 - 9)</option>
+                    <option value="4">Quý 4 (Tháng 10 - 11 - 12)</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="margin-bottom:4px;">Năm</label>
+                  <select id="bs_sel_nam" onchange="onChangeQuyBoSung()" style="width:100%; padding:9px 10px; border:1.5px solid var(--border); border-radius:8px; font-weight:600; font-size:13px; outline:none; background:white;">
+                    <option value="2025">Năm 2025</option>
+                    <option value="2026" selected>Năm 2026</option>
+                    <option value="2027">Năm 2027</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="margin-bottom:4px; color:#b45309;">Doanh thu nộp thêm của Quý (VNĐ hoặc nhập triệu: VD 193)</label>
+                  <div class="input-prefix">
+                    <input type="text" id="bs_inp_tong_quy" placeholder="VD: 193000000 hoặc 193" style="font-weight:700; color:#b45309; border-color:#f59e0b; background:white;" onkeydown="if(event.key==='Enter') phanBoQuyHienTai()">
+                    <span>đ</span>
+                  </div>
+                </div>
+                <div style="display:flex; gap:6px;">
+                  <button class="btn btn-green" style="padding:10px 14px;" onclick="phanBoQuyHienTai()">
+                    ✨ Phân bổ ra 3 Tháng &amp; Ngày
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4 THẺ TÓM TẮT CỦA QUÝ ĐANG CHỌN -->
+            <div class="summary-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom:16px;">
+              <div class="stat-card blue">
+                <div class="stat-label">Tiền Mặt Bổ Sung</div>
+                <div class="stat-value" id="bs_quy_tm">0đ</div>
+              </div>
+              <div class="stat-card green">
+                <div class="stat-label">Chuyển Khoản (Cố định)</div>
+                <div class="stat-value" id="bs_quy_ck">0đ</div>
+              </div>
+              <div class="stat-card purple">
+                <div class="stat-label">Tổng DT Nộp Thêm</div>
+                <div class="stat-value" id="bs_quy_tong">0đ</div>
+              </div>
+              <div class="stat-card red" style="background:#fee2e2; border-color:#fca5a5;">
+                <div class="stat-label" style="color:#b91c1c; font-weight:700;">THUẾ NỘP THÊM (4.5%)</div>
+                <div class="stat-value" id="bs_quy_thue" style="color:#b91c1c; font-size:18px;">0đ</div>
+              </div>
+            </div>
+
+            <!-- BẢNG PHÂN BỔ 3 THÁNG TRONG QUÝ -->
+            <div style="margin-bottom:16px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+                <span style="font-size:12px; font-weight:700; color:var(--text2); text-transform:uppercase;">1. Bảng phân bổ Doanh Thu &amp; Thuế ra 3 Tháng (Có thể sửa tay số tiền từng tháng):</span>
+                <button class="btn btn-ghost" style="padding:4px 10px; font-size:11px;" onclick="phanBoQuyHienTai(true)">🔄 Đổi tỷ lệ chia 3 tháng khác</button>
+              </div>
+              <div class="data-table-wrap" style="border:1px solid var(--border); border-radius:var(--radius);">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Tháng</th>
+                      <th>Số ngày bán</th>
+                      <th>Tiền Mặt Bổ Sung (Sửa được)</th>
+                      <th>Chuyển Khoản</th>
+                      <th>Thuế GTGT (3%)</th>
+                      <th>Thuế TNCN (1.5%)</th>
+                      <th>Tổng Thuế (4.5%)</th>
+                      <th>Chi tiết ngày</th>
+                    </tr>
+                  </thead>
+                  <tbody id="bs_month_tbody"></tbody>
+                  <tfoot id="bs_month_tfoot" style="background:var(--surface2); font-weight:700;"></tfoot>
+                </table>
+              </div>
+            </div>
+
+            <!-- BẢNG CHI TIẾT TỪNG NGÀY CỦA THÁNG ĐANG CHỌN -->
+            <div style="margin-bottom:16px; background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius); padding:14px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span style="font-size:12px; font-weight:700; color:#1e3a5f; text-transform:uppercase;">2. Bảng kê Tiền Mặt từng ngày:</span>
+                  <div id="bs_month_subtabs" style="display:inline-flex; gap:6px;"></div>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button class="btn btn-ghost" style="padding:5px 10px; font-size:11px; background:white;" onclick="bsChiaLaiNgayTrongThang()">🎲 Rải lại tiền mặt các ngày</button>
+                  <button class="btn btn-ghost" style="padding:5px 10px; font-size:11px; background:white;" onclick="bsDongBoNgayNghiTuLichSu()" title="Lấy các ngày nghỉ bán từ sổ tháng cũ (nếu có)">🗓️ Đồng bộ ngày nghỉ từ sổ cũ</button>
+                </div>
+              </div>
+              <p style="font-size:11px; color:var(--text3); margin-bottom:8px;">
+                💡 Bấm vào nút <strong>"Đang bán / 😴 Nghỉ"</strong> ở dòng ngày bất kỳ để đổi trạng thái nghỉ bán — hệ thống sẽ tự động chia lại Tiền Mặt cho các ngày còn lại để <strong>Tổng tháng không đổi</strong>.
+              </p>
+              <div class="data-table-wrap" style="max-height:420px; overflow-y:auto; background:white; border:1px solid var(--border); border-radius:8px;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Ngày, tháng (Cột B)</th>
+                      <th>Loại</th>
+                      <th>Diễn giải ghi Sổ S2a-HKD (Cột C)</th>
+                      <th>Số Tiền ghi Sổ (Cột 1)</th>
+                      <th>Trạng thái</th>
+                    </tr>
+                  </thead>
+                  <tbody id="bs_day_tbody"></tbody>
+                  <tfoot id="bs_day_tfoot" style="background:#fffbeb; font-weight:700; border-top:2px solid #f59e0b;"></tfoot>
+                </table>
+              </div>
+            </div>
+
+            <!-- BẢN IN / XUẤT BÁO CÁO BỔ SUNG -->
+            <div style="margin-bottom:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:8px;">
+                <label style="font-weight:700; font-size:12px; margin:0; color:var(--text2); text-transform:uppercase;">3. Bản In Soạn Nộp Thuế Bổ Sung:</label>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <select id="bs_print_mode" onchange="renderBoSungPreview()" style="padding:4px 8px; border:1px solid var(--border2); border-radius:6px; font-size:12px; font-weight:600; background:white;">
+                    <option value="quy_full">📄 Tổng hợp Quý + Chi tiết ngày cả 3 tháng</option>
+                    <option value="quy_short">📋 Chỉ bảng Tổng hợp Quý (3 tháng)</option>
+                    <option value="thang_cur">🗓️ Chỉ riêng Tháng đang chọn (kèm từng ngày)</option>
+                    <option value="all_3quy">📑 Tổng hợp cả 3 Quý (Quý 1 + Quý 2 + Quý 3)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="preview-area" id="bs_preview_text" style="max-height:240px;"></div>
+            </div>
+
+            <div class="btn-group" style="gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-primary" onclick="copyBoSungZalo()">📋 Copy Bản In (Zalo / Word)</button>
+              <button class="btn btn-green" onclick="xuatTXTBoSung()">📄 Xuất file .TXT</button>
+              <button class="btn btn-ghost" onclick="xuatCSVBoSungQuy()">📊 Xuất Excel (.CSV) Quý này</button>
+              <button class="btn btn-ghost" onclick="xuatCSVBoSungTatCa()">📊 Xuất Excel (.CSV) Cả 3 Quý</button>
             </div>
           </div>
 
@@ -1155,6 +1312,7 @@ function switchTab(id, el) {
   el.classList.add('active');
   document.getElementById('tab_'+id).classList.add('active');
   if (id === 'quy') renderQuy();
+  if (id === 'bosung') initBoSung();
 }
 
 // TOAST
@@ -2079,6 +2237,907 @@ document.getElementById('quarter_history_modal').addEventListener('click', funct
 document.getElementById('history_modal').addEventListener('click', function(e){
   if(e.target===this) hideHistoryModal();
 });
+
+// =========================================================================
+// DỮ LIỆU GỐC 9 THÁNG (THÁNG 1 -> THÁNG 9/2026) ĐỌC TỪ 18 ẢNH SỔ S2a-HKD
+// =========================================================================
+const OLD_LEDGER_RAW_2026 = {
+  1: [
+    [1,904,1608],[2,435,986],[3,795,1152],[4,794,1514],[5,342,621],[6,416,708],[7,526,823],[8,351,697],[9,487,989],[10,661,1391],
+    [11,852,1489],[12,373,712],[13,448,815],[14,454,703],[15,502,822],[16,585,994],[17,742,1211],[18,764,1482],[19,382,605],[20,459,712],
+    [21,488,806],[22,416,702],[23,609,1014],[24,724,1385],[25,0,0,'Nghỉ kinh doanh'],[26,411,711],[27,348,1065],[28,344,1053],[29,351,926],[30,899,728],[31,1339,575]
+  ],
+  2: [
+    [1,1512,2018],[2,1054,686],[3,1013,776],[4,987,860],[5,1258,280],[6,1042,961],[7,0,0,'Nghỉ'],[8,1689,1171],[9,1053,903],[10,894,1446],
+    [11,906,1361],[12,798,1853],[13,1103,832],[14,2456,0],[15,0,0,'Nghỉ tết'],[16,0,0,'Nghỉ tết'],[17,0,0,'Nghỉ tết'],[18,0,0,'Nghỉ tết'],[19,0,0,'Nghỉ tết'],[20,0,0,'Nghỉ tết'],
+    [21,0,0,'Nghỉ tết'],[22,0,0,'Nghỉ tết'],[23,1115,269],[24,1488,0],[25,1192,414],[26,1218,505],[27,887,1768],[28,2162,1770]
+  ],
+  3: [
+    [1,1015,1532],[2,1018,0],[3,780,400],[4,813,666],[5,887,187],[6,906,600],[7,1685,0],[8,2052,0],[9,789,757],[10,894,451],
+    [11,1112,0],[12,988,0],[13,895,297],[14,915,1712],[15,1783,170],[16,614,1000],[17,786,620],[18,1012,0],[19,893,347],[20,807,635],
+    [21,1284,845],[22,1716,0],[23,1011,315],[24,588,1333],[25,692,969],[26,814,686],[27,885,185],[28,1296,719],[29,0,0,'Nghỉ'],[30,488,2510],[31,580,456]
+  ],
+  4: [
+    [1,746,860],[2,639,453],[3,829,0],[4,1882,527],[5,1710,695],[6,665,3108],[7,574,800],[8,497,500],[9,803,2344],[10,737,760],
+    [11,1795,770],[12,1609,906],[13,495,890],[14,608,130],[15,632,641],[16,822,964],[17,634,856],[18,1903,1270],[19,1799,379],[20,638,0],
+    [21,0,0,'Nghỉ'],[22,674,0],[23,826,1081],[24,540,432],[25,1902,944],[26,2544,35],[27,690,1118],[28,685,255],[29,569,413],[30,2595,566]
+  ],
+  5: [
+    [1,2191,1098],[2,1170,837],[3,1510,955],[4,648,574],[5,692,681],[6,558,1280],[7,679,716],[8,482,1630],[9,1363,792],[10,1232,834],
+    [11,529,651],[12,579,1355],[13,695,1022],[14,590,1368],[15,684,1006],[16,1534,663],[17,1560,805],[18,688,189],[19,563,309],[20,648,94],
+    [21,424,764],[22,516,265],[23,1188,365],[24,1606,296],[25,0,0,'Nghỉ'],[26,0,0,'Nghỉ'],[27,498,1089],[28,594,0],[29,695,876],[30,1507,300],[31,1440,715]
+  ],
+  6: [
+    [1,738,409],[2,532,749],[3,473,70],[4,619,0],[5,686,197],[6,1658,2139],[7,1329,325],[8,668,166],[9,501,382],[10,520,626],
+    [11,666,236],[12,685,0],[13,1319,245],[14,1333,950],[15,761,301],[16,744,851],[17,533,80],[18,688,150],[19,770,0],[20,1527,0],
+    [21,1287,75],[22,584,446],[23,711,1085],[24,728,0],[25,658,970],[26,0,0,'Nghỉ'],[27,1666,588],[28,1720,577],[29,636,700],[30,535,0]
+  ],
+  7: [
+    [1,580,464],[2,669,91],[3,536,255],[4,1573,126],[5,1368,208],[6,0,0,'Nghỉ'],[7,712,857],[8,513,1425],[9,0,0,'Nghỉ'],[10,586,1589],
+    [11,1470,1122],[12,1439,396],[13,526,800],[14,505,656],[15,541,512],[16,551,832],[17,749,1433],[18,1605,572],[19,1637,725],[20,0,0,'Nghỉ'],
+    [21,0,0,'Nghỉ'],[22,754,675],[23,463,1728],[24,721,1419],[25,1736,1211],[26,1559,1187],[27,660,626],[28,478,307],[29,437,440],[30,638,1735],[31,539,345]
+  ],
+  8: [
+    [1,0,0,'Nghỉ'],[2,2019,170],[3,665,671],[4,763,190],[5,927,551],[6,826,685],[7,875,316],[8,1740,1050],[9,1900,730],[10,525,360],
+    [11,588,135],[12,565,1164],[13,915,285],[14,870,680],[15,1947,823],[16,0,0,'Nghỉ'],[17,835,85],[18,911,40],[19,849,393],[20,676,682],
+    [21,821,261],[22,2041,250],[23,0,0,'Nghỉ'],[24,0,0,'Nghỉ'],[25,0,0,'Nghỉ'],[26,917,220],[27,864,453],[28,832,815],[29,1571,275],[30,2090,0],[31,656,0]
+  ],
+  9: [
+    [1,673,0],[2,1887,200],[3,520,100],[4,605,810],[5,1190,610],[6,1500,297],[7,667,0],[8,455,425],[9,645,505],[10,603,780],
+    [11,416,525],[12,1491,1014],[13,1427,1075],[14,685,558],[15,647,0],[16,459,433],[17,584,220],[18,702,759],[19,1262,574],[20,1404,494],
+    [21,439,70],[22,509,0],[23,539,215],[24,677,0],[25,427,1160],[26,1499,720],[27,1562,498],[28,655,190],[29,435,102],[30,696,0]
+  ]
+};
+
+function getOldMonthData(m) {
+  const raw = OLD_LEDGER_RAW_2026[m];
+  if (!raw) return [];
+  const mStr = String(m).padStart(2, '0');
+  return raw.map(item => {
+    const dStr = String(item[0]).padStart(2, '0') + '/' + mStr;
+    const isOff = !!item[3];
+    const tm = isOff ? 0 : item[1] * 1000;
+    const ck = isOff ? 0 : item[2] * 1000;
+    return {
+      ngay: dStr,
+      tm: tm,
+      ck: ck,
+      tong: tm + ck,
+      off: isOff,
+      offNote: item[3] || ''
+    };
+  });
+}
+
+// Tự động nạp 9 tháng sổ gốc vào Lịch sử nếu chưa có để người dùng tra cứu bất cứ lúc nào
+function seedOldLedgerIntoHistory() {
+  let history = getHistory();
+  let changed = false;
+  for (let m = 1; m <= 9; m++) {
+    const id = '2026-' + String(m).padStart(2, '0');
+    const existIdx = history.findIndex(h => h.id === id);
+    if (existIdx < 0) {
+      const mData = getOldMonthData(m);
+      const tTM = mData.reduce((s, r) => s + r.tm, 0);
+      const tCK = mData.reduce((s, r) => s + r.ck, 0);
+      const tTong = tTM + tCK;
+      const soBan = mData.filter(r => !r.off).length;
+      const soNghi = mData.filter(r => r.off).length;
+      history.push({
+        id: id,
+        ten: 'Tháng ' + String(m).padStart(2, '0') + '/2026 (Sổ gốc)',
+        thang: m,
+        nam: 2026,
+        quy: Math.ceil(m / 3),
+        soNgayBan: soBan,
+        soNgayNghi: soNghi,
+        tongTM: tTM,
+        tongCK: tCK,
+        tongDT: tTong,
+        thueGTGT: Math.round(tTong * 0.03),
+        thueTNCN: Math.round(tTong * 0.015),
+        tongThue: Math.round(tTong * 0.045),
+        targetValue: tTong,
+        data: mData,
+        time: 'Sổ gốc đã nộp'
+      });
+      changed = true;
+    }
+  }
+  if (changed) {
+    saveHistory(history);
+    updateMonthSelector();
+  }
+}
+seedOldLedgerIntoHistory();
+
+// =========================================================================
+// TAB NỘP BỔ SUNG QUÝ (100% GHI VÀO TIỀN MẶT CÁC NGÀY, CHUYỂN KHOẢN = 0Đ)
+// =========================================================================
+const BS_STORAGE_KEY = 'hnq_bosung_v3';
+let bsActiveMonth = 1;
+
+// Tỷ lệ phân bổ 3 tháng chuẩn xác, tự nhiên (không trùng đầu số triệu, lẻ hàng nghìn tự nhiên, khớp số ngày nghỉ Tết của Tháng 2)
+const BS_DEFAULT_MONTH_TARGETS = {
+  1: { 1: 74382000, 2: 50465000, 3: 68153000 }, // Quý 1 = 193.000.000đ (Tháng 2 nghỉ Tết 8 ngày + 1 ngày nghỉ = 9 ngày nghỉ nên DT thấp hơn hẳn)
+  2: { 4: 75418000, 5: 69245000, 6: 62337000 }, // Quý 2 = 207.000.000đ (3 tháng: 75tr - 69tr - 62tr giảm dần đúng xu hướng sổ gốc)
+  3: { 7: 64815000, 8: 55928000, 9: 61257000 }  // Quý 3 = 182.000.000đ (3 tháng: 64tr - 55tr - 61tr, Tháng 8 nghỉ 5 ngày nên thấp nhất)
+};
+
+function getDefaultBoSungConfig() {
+  return {
+    2026: {
+      1: { tongQuy: 193000000, months: {} },
+      2: { tongQuy: 207000000, months: {} },
+      3: { tongQuy: 182000000, months: {} },
+      4: { tongQuy: 0, months: {} }
+    }
+  };
+}
+
+function getBoSungStore() {
+  try {
+    const raw = localStorage.getItem(BS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed[2026]) return parsed;
+    }
+  } catch (e) {}
+  return getDefaultBoSungConfig();
+}
+
+function saveBoSungStore(store) {
+  localStorage.setItem(BS_STORAGE_KEY, JSON.stringify(store));
+}
+
+function parseBoSungMoney(val) {
+  if (val === null || val === undefined) return 0;
+  const clean = String(val).replace(/\./g, '').replace(/,/g, '').replace(/[^\d]/g, '');
+  if (!clean) return 0;
+  let num = parseInt(clean, 10) || 0;
+  if (num > 0 && num < 10000) {
+    num = num * 1000000;
+  } else if (num >= 10000 && num < 1000000) {
+    num = num * 1000;
+  }
+  return num;
+}
+
+function getQuarterMonthsList(q) {
+  return { 1: [1, 2, 3], 2: [4, 5, 6], 3: [7, 8, 9], 4: [10, 11, 12] }[q] || [1, 2, 3];
+}
+
+// Chia tiền 1 tháng vào Tiền mặt của các ngày bán (CK = 0), giữ đúng ngày nghỉ từ sổ gốc
+function allocateMonthDaysCash(nam, m, tongThang, existingDays) {
+  const maxDays = getDaysInMonth(nam, m);
+  const offMap = {};
+  const noteMap = {};
+
+  // 1. Mặc định luôn ưu tiên lấy ngày nghỉ chuẩn từ 18 ảnh sổ gốc (OLD_LEDGER_RAW_2026)
+  const oldData = getOldMonthData(m);
+  oldData.forEach(d => {
+    if (d.off) {
+      offMap[d.ngay] = true;
+      noteMap[d.ngay] = d.offNote || 'Nghỉ';
+    }
+  });
+
+  // 2. Nếu người dùng đã chỉnh tay ngày nghỉ trong existingDays thì ghi đè theo existingDays
+  if (existingDays && existingDays.length) {
+    existingDays.forEach(d => {
+      offMap[d.ngay] = !!d.off;
+      if (d.offNote) noteMap[d.ngay] = d.offNote;
+    });
+  }
+
+  const days = [];
+  for (let d = 1; d <= maxDays; d++) {
+    const ngayStr = String(d).padStart(2, '0') + '/' + String(m).padStart(2, '0');
+    const isOff = !!offMap[ngayStr];
+    days.push({
+      ngay: ngayStr,
+      tm: 0,
+      ck: 0,
+      tong: 0,
+      off: isOff,
+      offNote: isOff ? (noteMap[ngayStr] || 'Nghỉ') : ''
+    });
+  }
+
+  const sellDays = days.filter(r => !r.off);
+  if (!sellDays.length || tongThang <= 0) {
+    return days;
+  }
+
+  const weights = sellDays.map(r => getDayWeight(r.ngay));
+  const totalW = weights.reduce((a, b) => a + b, 0);
+  let remain = tongThang;
+
+  sellDays.forEach((r, idx) => {
+    const alloc = (idx === sellDays.length - 1)
+      ? remain
+      : Math.round((weights[idx] / totalW * tongThang) / 1000) * 1000;
+    remain -= alloc;
+    r.tm = alloc;
+    r.ck = 0;
+    r.tong = alloc;
+  });
+
+  return days;
+}
+
+// Chia tổng Quý ra 3 tháng: đảm bảo 3 tháng KHÔNG BAO GIỜ trùng đầu số triệu, lẻ hàng nghìn tự nhiên, tỷ lệ thuận với số ngày mở bán
+function buildQuarterAllocation(nam, q, tongQuy, forceRandom = false, existingQuarterObj = null) {
+  const mList = getQuarterMonthsList(q);
+  const monthsObj = {};
+
+  if (tongQuy <= 0) {
+    mList.forEach(m => {
+      monthsObj[m] = {
+        thang: m,
+        tongTM: 0,
+        days: allocateMonthDaysCash(nam, m, 0, existingQuarterObj && existingQuarterObj.months && existingQuarterObj.months[m] ? existingQuarterObj.months[m].days : null)
+      };
+    });
+    return { tongQuy: 0, months: monthsObj };
+  }
+
+  let mVals = [];
+  const defTargets = BS_DEFAULT_MONTH_TARGETS[q];
+  const defSum = defTargets ? (defTargets[mList[0]] + defTargets[mList[1]] + defTargets[mList[2]]) : 0;
+
+  if (!forceRandom && defTargets && tongQuy === defSum) {
+    mVals = [defTargets[mList[0]], defTargets[mList[1]], defTargets[mList[2]]];
+  } else {
+    // Tính trọng số theo số ngày bán thực tế của từng tháng + độ lệch rõ ràng để không bao giờ trùng hàng triệu
+    const sellCounts = mList.map(m => {
+      const oldD = getOldMonthData(m);
+      if (oldD.length) return oldD.filter(d => !d.off).length;
+      return getDaysInMonth(nam, m);
+    });
+
+    // Tạo 3 hệ số lệch khác biệt nhau rõ rệt (ví dụ 1.11, 0.99, 0.90) và xáo trộn nhẹ
+    const spreads = [1.10 + Math.random() * 0.05, 0.98 + Math.random() * 0.04, 0.87 + Math.random() * 0.05];
+    if (forceRandom && Math.random() > 0.5) {
+      // Đảo nhẹ giữa các tháng có số ngày bán tương đương
+      const tmp = spreads[0]; spreads[0] = spreads[2]; spreads[2] = tmp;
+    }
+
+    const rawWeights = mList.map((m, i) => sellCounts[i] * spreads[i]);
+    const sumW = rawWeights.reduce((a, b) => a + b, 0);
+
+    // Làm tròn đến hàng nghìn lẻ tự nhiên (VD: .382.000đ, .715.000đ)
+    const oddThousand1 = (Math.floor(Math.random() * 800) + 111) * 1000;
+    const oddThousand2 = (Math.floor(Math.random() * 800) + 111) * 1000;
+    let v1 = Math.floor((tongQuy * (rawWeights[0] / sumW)) / 1000000) * 1000000 + oddThousand1;
+    let v2 = Math.floor((tongQuy * (rawWeights[1] / sumW)) / 1000000) * 1000000 + oddThousand2;
+
+    // Đảm bảo đầu số triệu của 3 tháng hoàn toàn khác nhau
+    if (Math.floor(v1 / 1000000) === Math.floor(v2 / 1000000)) {
+      v1 += 5000000;
+    }
+    let v3 = tongQuy - v1 - v2;
+    if (Math.floor(v3 / 1000000) === Math.floor(v1 / 1000000) || Math.floor(v3 / 1000000) === Math.floor(v2 / 1000000)) {
+      v2 -= 4000000;
+      v3 = tongQuy - v1 - v2;
+    }
+    mVals = [v1, v2, v3];
+  }
+
+  mList.forEach((m, idx) => {
+    const prevDays = (existingQuarterObj && existingQuarterObj.months && existingQuarterObj.months[m])
+      ? existingQuarterObj.months[m].days
+      : null;
+    monthsObj[m] = {
+      thang: m,
+      tongTM: mVals[idx],
+      days: allocateMonthDaysCash(nam, m, mVals[idx], prevDays)
+    };
+  });
+
+  return { tongQuy: tongQuy, months: monthsObj };
+}
+
+function ensureBoSungInitialized() {
+  const store = getBoSungStore();
+  if (!store[2026]) store[2026] = getDefaultBoSungConfig()[2026];
+
+  let changed = false;
+  [1, 2, 3, 4].forEach(q => {
+    if (!store[2026][q]) {
+      const defAmt = q === 1 ? 193000000 : q === 2 ? 207000000 : q === 3 ? 182000000 : 0;
+      store[2026][q] = buildQuarterAllocation(2026, q, defAmt, false, null);
+      changed = true;
+    } else {
+      const qObj = store[2026][q];
+      const mList = getQuarterMonthsList(q);
+      const hasMonths = mList.every(m => qObj.months && qObj.months[m] && Array.isArray(qObj.months[m].days) && qObj.months[m].days.length > 0);
+      if (!hasMonths) {
+        store[2026][q] = buildQuarterAllocation(2026, q, qObj.tongQuy || 0, false, qObj);
+        changed = true;
+      }
+    }
+  });
+
+  if (changed) saveBoSungStore(store);
+  return store;
+}
+
+function initBoSung() {
+  ensureBoSungInitialized();
+  const q = parseInt(document.getElementById('bs_sel_quy').value, 10) || 1;
+  const mList = getQuarterMonthsList(q);
+  if (!mList.includes(bsActiveMonth)) bsActiveMonth = mList[0];
+  renderBoSung();
+}
+
+function onChangeQuyBoSung() {
+  const q = parseInt(document.getElementById('bs_sel_quy').value, 10) || 1;
+  const mList = getQuarterMonthsList(q);
+  bsActiveMonth = mList[0];
+  renderBoSung();
+}
+
+function selectQuyBoSungCard(q) {
+  document.getElementById('bs_sel_quy').value = String(q);
+  onChangeQuyBoSung();
+}
+
+function phanBoQuyHienTai(forceRandom = false) {
+  const store = ensureBoSungInitialized();
+  const q = parseInt(document.getElementById('bs_sel_quy').value, 10) || 1;
+  const nam = parseInt(document.getElementById('bs_sel_nam').value, 10) || 2026;
+  if (!store[nam]) store[nam] = {};
+
+  const inp = document.getElementById('bs_inp_tong_quy');
+  const amt = parseBoSungMoney(inp.value);
+  if (amt <= 0) {
+    toast('Vui lòng nhập số tiền doanh thu Quý cần nộp bổ sung!', 'error');
+    return;
+  }
+
+  store[nam][q] = buildQuarterAllocation(nam, q, amt, forceRandom, store[nam][q]);
+  saveBoSungStore(store);
+  renderBoSung();
+  toast('Đã phân bổ ' + amt.toLocaleString('vi-VN') + 'đ Quý ' + q + '/' + nam + ' ra 3 tháng & từng ngày tiền mặt! 🎉', 'success');
+}
+
+function phanBoTatCa3Quy() {
+  const store = ensureBoSungInitialized();
+  const nam = parseInt(document.getElementById('bs_sel_nam').value, 10) || 2026;
+  if (!store[nam]) store[nam] = {};
+
+  const defaults = { 1: 193000000, 2: 207000000, 3: 182000000 };
+  [1, 2, 3].forEach(q => {
+    const curAmt = (store[nam][q] && store[nam][q].tongQuy > 0) ? store[nam][q].tongQuy : defaults[q];
+    store[nam][q] = buildQuarterAllocation(nam, q, curAmt, true, store[nam][q]);
+  });
+
+  saveBoSungStore(store);
+  renderBoSung();
+  toast('Đã phân bổ mới cho cả 3 Quý (Q1: 193tr, Q2: 207tr, Q3: 182tr)! 🎉', 'success');
+}
+
+function onEditMonthBoSung(m, rawVal) {
+  const store = ensureBoSungInitialized();
+  const q = parseInt(document.getElementById('bs_sel_quy').value, 10) || 1;
+  const nam = parseInt(document.getElementById('bs_sel_nam').value, 10) || 2026;
+  const qObj = store[nam][q];
+  if (!qObj) return;
+
+  const newMonthAmt = parseBoSungMoney(rawVal);
+  const mList = getQuarterMonthsList(q);
+
+  // Cập nhật tháng m
+  qObj.months[m].tongTM = newMonthAmt;
+  qObj.months[m].days = allocateMonthDaysCash(nam, m, newMonthAmt, qObj.months[m].days);
+
+  // Nếu sửa tháng 1 hoặc 2, tự động cân đối vào tháng cuối của Quý để giữ nguyên Tổng Quý (nếu hợp lý)
+  const lastM = mList[2];
+  if (m !== lastM && qObj.tongQuy > 0) {
+    const otherM = mList.find(x => x !== m && x !== lastM);
+    const remainForLast = qObj.tongQuy - newMonthAmt - (qObj.months[otherM].tongTM || 0);
+    if (remainForLast >= 0) {
+      qObj.months[lastM].tongTM = remainForLast;
+      qObj.months[lastM].days = allocateMonthDaysCash(nam, lastM, remainForLast, qObj.months[lastM].days);
+    } else {
+      qObj.tongQuy = mList.reduce((s, x) => s + (qObj.months[x].tongTM || 0), 0);
+    }
+  } else {
+    qObj.tongQuy = mList.reduce((s, x) => s + (qObj.months[x].tongTM || 0), 0);
+  }
+
+  saveBoSungStore(store);
+  renderBoSung();
+  toast('Đã cập nhật Tháng ' + String(m).padStart(2, '0') + ' và tự động chia lại tiền mặt các ngày!', 'success');
+}
+
+function bsSelectMonthTab(m) {
+  bsActiveMonth = m;
+  renderBoSung();
+}
+
+function bsToggleDayOff(m, ngayStr) {
+  const store = ensureBoSungInitialized();
+  const q = parseInt(document.getElementById('bs_sel_quy').value, 10) || 1;
+  const nam = parseInt(document.getElementById('bs_sel_nam').value, 10) || 2026;
+  const mObj = store[nam] && store[nam][q] && store[nam][q].months ? store[nam][q].months[m] : null;
+  if (!mObj) return;
+
+  const dObj = mObj.days.find(d => d.ngay === ngayStr);
+  if (!dObj) return;
+
+  const currentSellCount = mObj.days.filter(d => !d.off).length;
+  if (!dObj.off && currentSellCount <= 1) {
+    toast('Tháng phải có ít nhất 1 ngày mở bán!', 'error');
+    return;
+  }
+
+  dObj.off = !dObj.off;
+  mObj.days = allocateMonthDaysCash(nam, m, mObj.tongTM, mObj.days);
+  saveBoSungStore(store);
+  renderBoSung();
+  toast((dObj.off ? 'Đã đặt ngày nghỉ ' : 'Đã mở bán lại ngày ') + ngayStr + ' & tự chia lại tiền mặt!', 'success');
+}
+
+function bsChiaLaiNgayTrongThang() {
+  const store = ensureBoSungInitialized();
+  const q = parseInt(document.getElementById('bs_sel_quy').value, 10) || 1;
+  const nam = parseInt(document.getElementById('bs_sel_nam').value, 10) || 2026;
+  const mObj = store[nam][q].months[bsActiveMonth];
+  if (!mObj) return;
+
+  mObj.days = allocateMonthDaysCash(nam, bsActiveMonth, mObj.tongTM, mObj.days);
+  saveBoSungStore(store);
+  renderBoSung();
+  toast('Đã rải lại ngẫu nhiên tiền mặt các ngày trong Tháng ' + String(bsActiveMonth).padStart(2, '0') + '! 🎉', 'success');
+}
+
+function bsDongBoNgayNghiTuLichSu() {
+  const store = ensureBoSungInitialized();
+  const q = parseInt(document.getElementById('bs_sel_quy').value, 10) || 1;
+  const nam = parseInt(document.getElementById('bs_sel_nam').value, 10) || 2026;
+  const mObj = store[nam][q].months[bsActiveMonth];
+  if (!mObj) return;
+
+  const hist = getHistory();
+  const id = nam + '-' + String(bsActiveMonth).padStart(2, '0');
+  const rec = hist.find(h => h.id === id || (h.thang === bsActiveMonth && h.nam === nam));
+  const curDataDays = data.filter(r => r.ngay && parseInt(r.ngay.split('/')[1], 10) === bsActiveMonth);
+
+  const sourceDays = (rec && rec.data && rec.data.length) ? rec.data : curDataDays;
+  if (!sourceDays || !sourceDays.length) {
+    toast('Tháng ' + bsActiveMonth + ' chưa có dữ liệu sổ cũ trong lịch sử. Bạn có thể bấm trực tiếp vào từng ngày bên dưới để chọn ngày nghỉ nhé!', 'error');
+    return;
+  }
+
+  const offSet = new Set(sourceDays.filter(r => r.off).map(r => r.ngay));
+  mObj.days.forEach(d => { d.off = offSet.has(d.ngay); });
+  mObj.days = allocateMonthDaysCash(nam, bsActiveMonth, mObj.tongTM, mObj.days);
+  saveBoSungStore(store);
+  renderBoSung();
+  toast('Đã đồng bộ ' + offSet.size + ' ngày nghỉ từ sổ cũ cho Tháng ' + bsActiveMonth + ' và chia lại tiền mặt!', 'success');
+}
+
+function renderBoSung() {
+  const store = ensureBoSungInitialized();
+  const q = parseInt(document.getElementById('bs_sel_quy').value, 10) || 1;
+  const nam = parseInt(document.getElementById('bs_sel_nam').value, 10) || 2026;
+  if (!store[nam]) store[nam] = getDefaultBoSungConfig()[2026];
+  const qObj = store[nam][q] || buildQuarterAllocation(nam, q, 0, false, null);
+
+  const mList = getQuarterMonthsList(q);
+  if (!mList.includes(bsActiveMonth)) bsActiveMonth = mList[0];
+
+  // 1. Render Overview 4 cards (Q1, Q2, Q3, Tổng 3 Quý)
+  let sum3QuyDT = 0;
+  let sum3QuyThue = 0;
+  const qCardsHtml = [1, 2, 3].map(qIdx => {
+    const item = store[nam][qIdx] || { tongQuy: 0 };
+    const dt = item.tongQuy || 0;
+    const thue = Math.round(dt * 0.045);
+    sum3QuyDT += dt;
+    sum3QuyThue += thue;
+    const isSel = qIdx === q;
+    return `
+      <div onclick="selectQuyBoSungCard(${qIdx})" style="cursor:pointer; background:${isSel ? '#ffffff' : 'rgba(255,255,255,0.65)'}; border:${isSel ? '2px solid #d97706' : '1px solid #fde68a'}; border-radius:8px; padding:10px 12px; transition:all 0.15s;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:11px; font-weight:700; color:#92400e; text-transform:uppercase;">Quý ${qIdx}/${nam}</span>
+          ${isSel ? '<span class="badge" style="background:#fef3c7; color:#b45309; font-size:10px;">Đang mở</span>' : ''}
+        </div>
+        <div style="font-size:15px; font-weight:800; color:var(--purple); font-family:\'JetBrains Mono\',monospace; margin-top:2px;">+${(dt).toLocaleString('vi-VN')}đ</div>
+        <div style="font-size:11px; color:var(--red); font-weight:600; margin-top:2px;">Thuế 4.5%: ${thue.toLocaleString('vi-VN')}đ</div>
+      </div>
+    `;
+  }).join('');
+
+  const totalCardHtml = `
+    <div style="background:#fee2e2; border:1.5px solid #fca5a5; border-radius:8px; padding:10px 12px;">
+      <div style="font-size:11px; font-weight:800; color:#991b1b; text-transform:uppercase;">TỔNG CẢ 3 QUÝ (Q1+Q2+Q3)</div>
+      <div style="font-size:15px; font-weight:800; color:#7c3aed; font-family:\'JetBrains Mono\',monospace; margin-top:2px;">+${sum3QuyDT.toLocaleString('vi-VN')}đ</div>
+      <div style="font-size:12px; color:#b91c1c; font-weight:800; margin-top:2px;">Tổng thuế: ${sum3QuyThue.toLocaleString('vi-VN')}đ</div>
+    </div>
+  `;
+  document.getElementById('bs_overview_cards').innerHTML = qCardsHtml + totalCardHtml;
+
+  // 2. Điền ô input tổng quý
+  const inpQuy = document.getElementById('bs_inp_tong_quy');
+  if (inpQuy && document.activeElement !== inpQuy) {
+    inpQuy.value = (qObj.tongQuy || 0).toLocaleString('vi-VN');
+  }
+
+  // 3. Tính tổng & render bảng 3 tháng
+  let grandTM = 0, grandGTGT = 0, grandTNCN = 0, grandThue = 0, grandBan = 0;
+  const monthRowsHtml = mList.map(m => {
+    const mData = qObj.months[m] || { thang: m, tongTM: 0, days: [] };
+    const tm = mData.tongTM || 0;
+    const gtgt = Math.round(tm * 0.03);
+    const tncn = Math.round(tm * 0.015);
+    const thue = gtgt + tncn;
+    const soBan = (mData.days || []).filter(d => !d.off).length;
+    const soNghi = (mData.days || []).filter(d => d.off).length;
+
+    grandTM += tm;
+    grandGTGT += gtgt;
+    grandTNCN += tncn;
+    grandThue += thue;
+    grandBan += soBan;
+
+    const isAct = m === bsActiveMonth;
+    return `<tr style="${isAct ? 'background:#eff6ff;' : ''}">
+      <td><strong>Tháng ${String(m).padStart(2, '0')}/${nam}</strong></td>
+      <td><span class="badge badge-normal">${soBan} bán</span> ${soNghi > 0 ? `<span class="badge badge-off">${soNghi} nghỉ</span>` : ''}</td>
+      <td>
+        <input type="text" value="${tm.toLocaleString('vi-VN')}" 
+          onchange="onEditMonthBoSung(${m}, this.value)"
+          style="width:145px; padding:5px 8px; font-family:'JetBrains Mono',monospace; font-weight:700; color:#1d4ed8; border:1.5px solid #93c5fd; border-radius:6px; background:white;">
+      </td>
+      <td class="money ck">0đ</td>
+      <td class="money" style="color:#d97706;">${gtgt.toLocaleString('vi-VN')}đ</td>
+      <td class="money" style="color:#d97706;">${tncn.toLocaleString('vi-VN')}đ</td>
+      <td class="money" style="color:var(--red); font-weight:700;">${thue.toLocaleString('vi-VN')}đ</td>
+      <td>
+        <button class="btn ${isAct ? 'btn-primary' : 'btn-ghost'}" style="padding:5px 10px; font-size:11px;" onclick="bsSelectMonthTab(${m})">
+          📅 Xem ${ (mData.days || []).length } ngày
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('bs_month_tbody').innerHTML = monthRowsHtml;
+  document.getElementById('bs_month_tfoot').innerHTML = `<tr>
+    <td style="color:var(--blue); font-size:13px;">TỔNG BỔ SUNG QUÝ ${q}/${nam}</td>
+    <td><span class="badge badge-normal">${grandBan} ngày bán</span></td>
+    <td class="money tm" style="font-size:14px; font-weight:800;">${grandTM.toLocaleString('vi-VN')}đ</td>
+    <td class="money ck">0đ</td>
+    <td class="money" style="font-size:13px; color:#d97706;">${grandGTGT.toLocaleString('vi-VN')}đ</td>
+    <td class="money" style="font-size:13px; color:#d97706;">${grandTNCN.toLocaleString('vi-VN')}đ</td>
+    <td class="money" style="font-size:15px; color:var(--red); font-weight:800;">${grandThue.toLocaleString('vi-VN')}đ</td>
+    <td></td>
+  </tr>`;
+
+  // 4. Cập nhật 4 thẻ stat-card của Quý đang chọn
+  document.getElementById('bs_quy_tm').textContent = grandTM.toLocaleString('vi-VN') + 'đ';
+  document.getElementById('bs_quy_ck').textContent = '0đ (Không đổi)';
+  document.getElementById('bs_quy_tong').textContent = grandTM.toLocaleString('vi-VN') + 'đ';
+  document.getElementById('bs_quy_thue').textContent = grandThue.toLocaleString('vi-VN') + 'đ';
+
+  // 5. Render subtabs chọn Tháng xem chi tiết ngày
+  document.getElementById('bs_month_subtabs').innerHTML = mList.map(m => {
+    const active = m === bsActiveMonth;
+    const mTong = (qObj.months[m] && qObj.months[m].tongTM) || 0;
+    return `<button class="btn ${active ? 'btn-primary' : 'btn-ghost'}" style="padding:5px 12px; font-size:12px; ${active ? '' : 'background:white;'}" onclick="bsSelectMonthTab(${m})">
+      Tháng ${String(m).padStart(2, '0')} (${fmtMoneyShort(mTong)})
+    </button>`;
+  }).join('');
+
+  // 6. Render bảng từng ngày của tháng bsActiveMonth (theo đúng mẫu Sổ S2a-HKD)
+  const activeMObj = qObj.months[bsActiveMonth] || { tongTM: 0, days: [] };
+  const dayRowsHtml = (activeMObj.days || []).map(r => {
+    const t = getDayType(r.ngay);
+    const shortNgay = parseInt(r.ngay.split('/')[0], 10) + '/' + parseInt(r.ngay.split('/')[1], 10);
+    if (r.off) {
+      const noteText = r.offNote || 'Nghỉ';
+      return `<tr style="background:#f8fafc;">
+        <td><strong>${shortNgay}</strong> <span style="color:var(--text3); font-size:11px;">(${r.ngay})</span></td>
+        <td><span class="badge badge-off">😴 ${noteText}</span></td>
+        <td style="color:#64748b; font-style:italic; font-weight:600;">${noteText}</td>
+        <td style="color:var(--text3); font-style:italic;">— Để trống —</td>
+        <td>
+          <button class="btn btn-ghost" style="padding:3px 8px; font-size:11px;" onclick="bsToggleDayOff(${bsActiveMonth}, '${r.ngay}')">🔄 Mở bán lại</button>
+        </td>
+      </tr>`;
+    }
+    const tmShort = (r.tm / 1000).toLocaleString('vi-VN');
+    return `<tr>
+      <td><strong>${shortNgay}</strong> <span style="color:var(--text3); font-size:11px;">(${r.ngay})</span></td>
+      <td>${dayLabel(t)}</td>
+      <td class="money" style="color:#1e3a5f; font-weight:700; font-size:13.5px;">TM: ${tmShort}, CK: 0</td>
+      <td class="money tong" style="color:#16a34a; font-size:14px;">${r.tong.toLocaleString('vi-VN')}</td>
+      <td>
+        <button class="btn btn-ghost" style="padding:3px 8px; font-size:11px;" onclick="bsToggleDayOff(${bsActiveMonth}, '${r.ngay}')">😴 Đặt nghỉ</button>
+      </td>
+    </tr>`;
+  }).join('');
+  document.getElementById('bs_day_tbody').innerHTML = dayRowsHtml;
+
+  const curMTM = activeMObj.tongTM || 0;
+  const curMGTGT = Math.round(curMTM * 0.03);
+  const curMTNCN = Math.round(curMTM * 0.015);
+  const curMThue = curMGTGT + curMTNCN;
+  document.getElementById('bs_day_tfoot').innerHTML = `
+    <tr>
+      <td colspan="2"></td>
+      <td style="text-align:right; color:#1e3a5f;">Tổng cộng (Tháng ${bsActiveMonth}):</td>
+      <td class="money" style="font-size:14px; color:var(--purple); font-weight:800;">${curMTM.toLocaleString('vi-VN')} đ</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td colspan="2"></td>
+      <td style="text-align:right; color:#b45309;">Thuế GTGT: 3%</td>
+      <td class="money" style="font-size:13px; color:#b45309; font-weight:700;">${curMGTGT.toLocaleString('vi-VN')} đ</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td colspan="2"></td>
+      <td style="text-align:right; color:#b45309;">Thuế TNCN: 1,5%</td>
+      <td class="money" style="font-size:13px; color:#b45309; font-weight:700;">${curMTNCN.toLocaleString('vi-VN')} đ</td>
+      <td style="font-size:11px; color:var(--red);">Tổng thuế: ${curMThue.toLocaleString('vi-VN')}đ</td>
+    </tr>
+  `;
+
+  // 7. Render bản in
+  renderBoSungPreview();
+}
+
+function buildBoSungQuarterText(store, nam, q, includeDaily) {
+  const qObj = store[nam][q];
+  const mList = getQuarterMonthsList(q);
+  let grandTM = 0, grandGTGT = 0, grandTNCN = 0, grandThue = 0;
+
+  let txt = `BẢNG KÊ KHAI BỔ SUNG DOANH THU & THUẾ QUÝ ${q}/${nam} - HỒ NGỌC QUÁN\n`;
+  txt += `(Khoản doanh thu nộp thêm 100% bằng Tiền Mặt - Không thay đổi Chuyển Khoản)\n`;
+  txt += '='.repeat(64) + '\n';
+
+  mList.forEach((m, idx) => {
+    const mData = qObj.months[m] || { tongTM: 0, days: [] };
+    const tm = mData.tongTM || 0;
+    const gtgt = Math.round(tm * 0.03);
+    const tncn = Math.round(tm * 0.015);
+    const thue = gtgt + tncn;
+    const soBan = (mData.days || []).filter(d => !d.off).length;
+
+    grandTM += tm;
+    grandGTGT += gtgt;
+    grandTNCN += tncn;
+    grandThue += thue;
+
+    txt += `${idx + 1}. THÁNG ${String(m).padStart(2, '0')}/${nam} (${soBan} ngày mở bán):\n`;
+    txt += `   - Doanh thu Tiền Mặt bổ sung: ${tm.toLocaleString('vi-VN')} đ | Chuyển Khoản: 0 đ\n`;
+    txt += `   - Thuế GTGT (3%): ${gtgt.toLocaleString('vi-VN')} đ | Thuế TNCN (1.5%): ${tncn.toLocaleString('vi-VN')} đ\n`;
+    txt += `   => Tổng thuế nộp thêm Tháng ${String(m).padStart(2, '0')}: ${thue.toLocaleString('vi-VN')} đ\n`;
+  });
+
+  txt += '='.repeat(64) + '\n';
+  txt += `TỔNG CỘNG NỘP BỔ SUNG QUÝ ${q}/${nam}:\n`;
+  txt += `► Tổng Doanh Thu Tiền Mặt bổ sung: ${grandTM.toLocaleString('vi-VN')} đ\n`;
+  txt += `► Tổng Doanh Thu Chuyển Khoản bổ sung: 0 đ\n`;
+  txt += `►► TỔNG DOANH THU KÊ KHAI BỔ SUNG QUÝ ${q}/${nam}: ${grandTM.toLocaleString('vi-VN')} đ\n`;
+  txt += `----------------------------------------------------------------\n`;
+  txt += `- Thuế GTGT bổ sung (3%): ${grandGTGT.toLocaleString('vi-VN')} đ\n`;
+  txt += `- Thuế TNCN bổ sung (1.5%): ${grandTNCN.toLocaleString('vi-VN')} đ\n`;
+  txt += `►►► TỔNG THUẾ PHẢI NỘP BỔ SUNG QUÝ ${q}/${nam} (4.5%): ${grandThue.toLocaleString('vi-VN')} đ\n`;
+
+  if (includeDaily) {
+    mList.forEach(m => {
+      const mData = qObj.months[m] || { tongTM: 0, days: [] };
+      const tm = mData.tongTM || 0;
+      const gtgt = Math.round(tm * 0.03);
+      const tncn = Math.round(tm * 0.015);
+      const thue = gtgt + tncn;
+      txt += '\n' + '-'.repeat(64) + '\n';
+      txt += `SỔ DOANH THU BỔ SUNG (MẪU S2a-HKD) - THÁNG ${String(m).padStart(2, '0')}/${nam}:\n`;
+      (mData.days || []).forEach(r => {
+        const shortNgay = parseInt(r.ngay.split('/')[0], 10) + '/' + parseInt(r.ngay.split('/')[1], 10);
+        if (r.off) {
+          txt += `  ${shortNgay.padEnd(6, ' ')} | ${(r.offNote || 'Nghỉ').padEnd(22, ' ')} | [Để trống]\n`;
+        } else {
+          const tmShort = (r.tm / 1000).toLocaleString('vi-VN');
+          const dienGiai = `TM: ${tmShort}, CK: 0`;
+          txt += `  ${shortNgay.padEnd(6, ' ')} | ${dienGiai.padEnd(22, ' ')} | ${r.tong.toLocaleString('vi-VN')} đ\n`;
+        }
+      });
+      txt += `  --------------------------------------------------------------\n`;
+      txt += `  Tổng cộng Tháng ${String(m).padStart(2, '0')}: ${tm.toLocaleString('vi-VN')} đ\n`;
+      txt += `  Thuế GTGT (3%):     ${gtgt.toLocaleString('vi-VN')} đ\n`;
+      txt += `  Thuế TNCN (1,5%):   ${tncn.toLocaleString('vi-VN')} đ (Tổng thuế: ${thue.toLocaleString('vi-VN')} đ)\n`;
+    });
+  }
+
+  return txt;
+}
+
+function renderBoSungPreview() {
+  const store = ensureBoSungInitialized();
+  const q = parseInt(document.getElementById('bs_sel_quy').value, 10) || 1;
+  const nam = parseInt(document.getElementById('bs_sel_nam').value, 10) || 2026;
+  const mode = document.getElementById('bs_print_mode').value || 'quy_full';
+
+  let txt = '';
+  if (mode === 'quy_full') {
+    txt = buildBoSungQuarterText(store, nam, q, true);
+  } else if (mode === 'quy_short') {
+    txt = buildBoSungQuarterText(store, nam, q, false);
+  } else if (mode === 'thang_cur') {
+    const m = bsActiveMonth;
+    const mData = store[nam][q].months[m] || { tongTM: 0, days: [] };
+    const tm = mData.tongTM || 0;
+    const gtgt = Math.round(tm * 0.03);
+    const tncn = Math.round(tm * 0.015);
+    const thue = gtgt + tncn;
+    const soBan = (mData.days || []).filter(d => !d.off).length;
+    const soNghi = (mData.days || []).filter(d => d.off).length;
+
+    txt += `SỔ DOANH THU BỔ SUNG (MẪU S2a-HKD) - THÁNG ${String(m).padStart(2, '0')}/${nam} (QUÝ ${q})\n`;
+    txt += '='.repeat(60) + '\n';
+    txt += `Ngày   | Diễn giải (Cột C)      | Số Tiền (Cột 1)\n`;
+    txt += '-'.repeat(60) + '\n';
+    (mData.days || []).forEach(r => {
+      const shortNgay = parseInt(r.ngay.split('/')[0], 10) + '/' + parseInt(r.ngay.split('/')[1], 10);
+      if (r.off) {
+        txt += `${shortNgay.padEnd(6, ' ')} | ${(r.offNote || 'Nghỉ').padEnd(22, ' ')} | [Để trống]\n`;
+      } else {
+        const tmShort = (r.tm / 1000).toLocaleString('vi-VN');
+        const dienGiai = `TM: ${tmShort}, CK: 0`;
+        txt += `${shortNgay.padEnd(6, ' ')} | ${dienGiai.padEnd(22, ' ')} | ${r.tong.toLocaleString('vi-VN')} đ\n`;
+      }
+    });
+    txt += '='.repeat(60) + '\n';
+    txt += `Tổng cộng:        ${tm.toLocaleString('vi-VN')} đ (${soBan} ngày bán, ${soNghi} ngày nghỉ)\n`;
+    txt += `Thuế GTGT: 3%     ${gtgt.toLocaleString('vi-VN')} đ\n`;
+    txt += `Thuế TNCN: 1,5%   ${tncn.toLocaleString('vi-VN')} đ\n`;
+    txt += `► Tổng thuế nộp:  ${thue.toLocaleString('vi-VN')} đ\n`;
+  } else if (mode === 'all_3quy') {
+    let allDT = 0, allGTGT = 0, allTNCN = 0, allThue = 0;
+    txt += `TỔNG HỢP KÊ KHAI BỔ SUNG DOANH THU & THUẾ CẢ 3 QUÝ (Q1 - Q2 - Q3/${nam}) - HỒ NGỌC QUÁN\n`;
+    txt += '='.repeat(68) + '\n\n';
+    [1, 2, 3].forEach(qIdx => {
+      const qObj = store[nam][qIdx];
+      const mList = getQuarterMonthsList(qIdx);
+      const qDT = qObj.tongQuy || 0;
+      const qGTGT = Math.round(qDT * 0.03);
+      const qTNCN = Math.round(qDT * 0.015);
+      const qThue = qGTGT + qTNCN;
+      allDT += qDT; allGTGT += qGTGT; allTNCN += qTNCN; allThue += qThue;
+
+      txt += `I${qIdx === 2 ? 'I' : qIdx === 3 ? 'II' : ''}. QUÝ ${qIdx}/${nam} — Doanh thu nộp thêm: ${qDT.toLocaleString('vi-VN')} đ | Thuế nộp thêm (4.5%): ${qThue.toLocaleString('vi-VN')} đ\n`;
+      mList.forEach(m => {
+        const mTM = (qObj.months[m] && qObj.months[m].tongTM) || 0;
+        const mThue = Math.round(mTM * 0.045);
+        txt += `   - Tháng ${String(m).padStart(2, '0')}/${nam}: Tiền mặt +${mTM.toLocaleString('vi-VN')} đ (CK: 0đ) ➔ Thuế (4.5%): ${mThue.toLocaleString('vi-VN')} đ\n`;
+      });
+      txt += '\n';
+    });
+    txt += '='.repeat(68) + '\n';
+    txt += `TỔNG KẾT CẢ 3 QUÝ (QUÝ 1 + QUÝ 2 + QUÝ 3/${nam}):\n`;
+    txt += `► Tổng Doanh Thu Tiền Mặt nộp bổ sung: ${allDT.toLocaleString('vi-VN')} đ\n`;
+    txt += `► Tổng Thuế GTGT bổ sung (3%): ${allGTGT.toLocaleString('vi-VN')} đ\n`;
+    txt += `► Tổng Thuế TNCN bổ sung (1.5%): ${allTNCN.toLocaleString('vi-VN')} đ\n`;
+    txt += `►►► TỔNG SỐ THUẾ PHẢI NỘP THÊM CẢ 3 QUÝ (4.5%): ${allThue.toLocaleString('vi-VN')} đ\n`;
+  }
+
+  document.getElementById('bs_preview_text').textContent = txt;
+}
+
+function copyBoSungZalo() {
+  const txt = document.getElementById('bs_preview_text').textContent;
+  navigator.clipboard.writeText(txt).then(() => toast('Đã copy bản in Nộp Bổ Sung! 🎉', 'success')).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = txt; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    toast('Đã copy bản in Nộp Bổ Sung! 🎉', 'success');
+  });
+}
+
+function xuatTXTBoSung() {
+  const q = document.getElementById('bs_sel_quy').value;
+  const nam = document.getElementById('bs_sel_nam').value;
+  const blob = new Blob([document.getElementById('bs_preview_text').textContent], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'ke_khai_bo_sung_quy_' + q + '_' + nam + '.txt';
+  a.click();
+  toast('Đã xuất file .TXT bổ sung Quý ' + q + '!', 'success');
+}
+
+function xuatCSVBoSungQuy() {
+  const store = ensureBoSungInitialized();
+  const q = parseInt(document.getElementById('bs_sel_quy').value, 10) || 1;
+  const nam = parseInt(document.getElementById('bs_sel_nam').value, 10) || 2026;
+  const qObj = store[nam][q];
+  const mList = getQuarterMonthsList(q);
+
+  let csv = 'BẢNG KÊ BỔ SUNG QUÝ ' + q + '/' + nam + ' - HỒ NGỌC QUÁN\n';
+  csv += 'Tháng,Số Ngày Bán,Tiền Mặt Bổ Sung,Chuyển Khoản,Tổng Doanh Thu Bổ Sung,Thuế GTGT (3%),Thuế TNCN (1.5%),Tổng Thuế Nộp Thêm (4.5%)\n';
+
+  let gTM = 0, gGTGT = 0, gTNCN = 0, gThue = 0;
+  mList.forEach(m => {
+    const mData = qObj.months[m];
+    const tm = mData.tongTM || 0;
+    const gtgt = Math.round(tm * 0.03);
+    const tncn = Math.round(tm * 0.015);
+    const thue = gtgt + tncn;
+    const soBan = (mData.days || []).filter(d => !d.off).length;
+    gTM += tm; gGTGT += gtgt; gTNCN += tncn; gThue += thue;
+    csv += `Tháng ${m}/${nam},${soBan},${tm},0,${tm},${gtgt},${tncn},${thue}\n`;
+  });
+  csv += `TỔNG QUÝ ${q}/${nam},,${gTM},0,${gTM},${gGTGT},${gTNCN},${gThue}\n\n`;
+
+  csv += 'CHI TIẾT TIỀN MẶT TỪNG NGÀY TRONG QUÝ ' + q + '/' + nam + '\n';
+  csv += 'Tháng,Ngày,Loại Ngày,Tiền Mặt Bổ Sung,Chuyển Khoản,Tổng Cộng\n';
+  mList.forEach(m => {
+    const mData = qObj.months[m];
+    (mData.days || []).forEach(r => {
+      const t = getDayType(r.ngay);
+      const tag = r.off ? 'Nghỉ bán' : (t === 'saturday' ? 'Thứ 7' : t === 'sunday' ? 'Chủ nhật' : t === 'holiday' ? 'Ngày lễ' : 'Ngày thường');
+      csv += `Tháng ${m},${r.ngay}/${nam},${tag},${r.tm},0,${r.tong}\n`;
+    });
+  });
+
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'bo_sung_quy_' + q + '_' + nam + '.csv';
+  a.click();
+  toast('Đã xuất file Excel (.CSV) bổ sung Quý ' + q + '!', 'success');
+}
+
+function xuatCSVBoSungTatCa() {
+  const store = ensureBoSungInitialized();
+  const nam = parseInt(document.getElementById('bs_sel_nam').value, 10) || 2026;
+
+  let csv = 'TỔNG HỢP KÊ KHAI BỔ SUNG CẢ 3 QUÝ (Q1 - Q2 - Q3/' + nam + ') - HỒ NGỌC QUÁN\n';
+  csv += 'Quý,Tháng,Số Ngày Bán,Tiền Mặt Bổ Sung,Chuyển Khoản,Tổng Doanh Thu Bổ Sung,Thuế GTGT (3%),Thuế TNCN (1.5%),Tổng Thuế Nộp Thêm (4.5%)\n';
+
+  let allTM = 0, allGTGT = 0, allTNCN = 0, allThue = 0;
+  [1, 2, 3].forEach(q => {
+    const qObj = store[nam][q];
+    const mList = getQuarterMonthsList(q);
+    let qTM = 0, qGTGT = 0, qTNCN = 0, qThue = 0;
+    mList.forEach(m => {
+      const mData = qObj.months[m];
+      const tm = mData.tongTM || 0;
+      const gtgt = Math.round(tm * 0.03);
+      const tncn = Math.round(tm * 0.015);
+      const thue = gtgt + tncn;
+      const soBan = (mData.days || []).filter(d => !d.off).length;
+      qTM += tm; qGTGT += gtgt; qTNCN += tncn; qThue += thue;
+      csv += `Quý ${q},Tháng ${m}/${nam},${soBan},${tm},0,${tm},${gtgt},${tncn},${thue}\n`;
+    });
+    allTM += qTM; allGTGT += qGTGT; allTNCN += qTNCN; allThue += qThue;
+    csv += `CỘNG QUÝ ${q}/${nam},,,${qTM},0,${qTM},${qGTGT},${qTNCN},${qThue}\n`;
+  });
+  csv += `TỔNG CỘNG CẢ 3 QUÝ,,,${allTM},0,${allTM},${allGTGT},${allTNCN},${allThue}\n\n`;
+
+  csv += 'CHI TIẾT TIỀN MẶT TỪNG NGÀY (THÁNG 1 ĐẾN THÁNG 9/' + nam + ')\n';
+  csv += 'Quý,Tháng,Ngày,Loại Ngày,Tiền Mặt Bổ Sung,Chuyển Khoản,Tổng Cộng\n';
+  [1, 2, 3].forEach(q => {
+    const qObj = store[nam][q];
+    const mList = getQuarterMonthsList(q);
+    mList.forEach(m => {
+      const mData = qObj.months[m];
+      (mData.days || []).forEach(r => {
+        const t = getDayType(r.ngay);
+        const tag = r.off ? 'Nghỉ bán' : (t === 'saturday' ? 'Thứ 7' : t === 'sunday' ? 'Chủ nhật' : t === 'holiday' ? 'Ngày lễ' : 'Ngày thường');
+        csv += `Quý ${q},Tháng ${m},${r.ngay}/${nam},${tag},${r.tm},0,${r.tong}\n`;
+      });
+    });
+  });
+
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'bo_sung_ca_3_quy_Q1_Q2_Q3_' + nam + '.csv';
+  a.click();
+  toast('Đã xuất file Excel (.CSV) toàn bộ 3 Quý (Q1, Q2, Q3)! 🎉', 'success');
+}
 
 </script>
 </body>
