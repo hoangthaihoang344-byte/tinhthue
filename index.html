@@ -322,9 +322,14 @@
       <p>Phần mềm kê khai doanh thu & tính thuế</p>
     </div>
   </div>
-  <div class="header-date">
-    <span>Hôm nay</span>
-    <strong id="todayDate">—</strong>
+  <div style="display:flex; align-items:center; gap:14px;">
+    <button class="btn" onclick="showSyncModal()" style="background:rgba(255,255,255,0.18); color:white; border:1px solid rgba(255,255,255,0.35); backdrop-filter:blur(4px);">
+      ☁️ Đồng bộ Google Sheets
+    </button>
+    <div class="header-date">
+      <span>Hôm nay</span>
+      <strong id="todayDate">—</strong>
+    </div>
   </div>
 </div>
 
@@ -831,6 +836,57 @@
 
     <div class="modal-actions">
       <button class="btn btn-ghost btn-full" onclick="hideQuarterHistoryModal()">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<!-- GOOGLE SHEETS SYNC MODAL -->
+<div class="modal-overlay" id="gsheets_sync_modal">
+  <div class="modal" style="width: 560px; max-width: 95vw;">
+    <h3>☁️ Đồng Bộ Google Sheets (Dùng Chung PC &amp; Laptop)</h3>
+    <p style="margin-bottom:12px;">Đồng bộ toàn bộ dữ liệu ngày, lịch sử tháng, lịch sử quý và kê khai bổ sung lên file Google Sheets của bạn.</p>
+
+    <div style="background:var(--blue-bg); border:1px solid var(--blue-border); border-radius:8px; padding:10px 12px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+      <span style="font-size:12px; color:#1e3a5f; font-weight:600;">📊 File Google Sheets: Sổ Thuế - Hồ Ngọc Quán</span>
+      <a href="https://docs.google.com/spreadsheets/d/1kKbbSWXFM56cX2mZ34OQ87DYyPeSZJRzJk52VXJZY54/edit" target="_blank" class="btn btn-primary" style="padding:5px 10px; font-size:12px; text-decoration:none;">🔗 Mở Google Sheets</a>
+    </div>
+
+    <div class="form-group">
+      <label>Link Web App đồng bộ (Apps Script URL)</label>
+      <input type="text" id="inp_sync_url" placeholder="https://script.google.com/macros/s/.../exec" oninput="saveSyncUrl(this.value)">
+      <p style="font-size:11px; color:var(--text3); margin-top:4px;">Chỉ cần dán 1 lần trên PC và 1 lần trên Laptop (lấy từ Tiện ích mở rộng ➔ Apps Script ➔ Triển khai).</p>
+    </div>
+
+    <div style="margin-bottom:12px; display:flex; align-items:center; gap:8px; font-size:13px;">
+      <input type="checkbox" id="chk_sync_cash_tabs" checked style="cursor:pointer;">
+      <label for="chk_sync_cash_tabs" style="margin:0; cursor:pointer; text-transform:none; font-weight:500; color:var(--text);">
+        Tự cập nhật cột Tiền Mặt lên các tab Tháng (Thang_10_2026...) khi đẩy lên
+      </label>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
+      <button class="btn btn-green btn-full btn-lg" id="btn_sync_push" onclick="pushToGoogleSheets()">
+        ☁️ Đẩy toàn bộ dữ liệu lên Google Sheets
+      </button>
+      <button class="btn btn-primary btn-full btn-lg" id="btn_sync_pull" onclick="pullFromGoogleSheets()">
+        ⬇️ Tải toàn bộ dữ liệu từ Google Sheets về máy này
+      </button>
+    </div>
+
+    <div style="background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong style="font-size:12px; color:var(--text2); text-transform:uppercase;">📥 Nhập Chuyển Khoản trực tiếp từ tab Tháng</strong>
+        <button class="btn btn-ghost" style="padding:4px 10px; font-size:11px;" onclick="loadMonthTabsFromSheets()">🔄 Quét các tab Tháng</button>
+      </div>
+      <div id="gsheets_month_tabs_list" style="display:flex; gap:6px; flex-wrap:wrap; font-size:12px; color:var(--text3);">
+        Bấm "Quét các tab Tháng" để lấy danh sách Thang_10_2026, Thang_11_2026... từ Google Sheets.
+      </div>
+    </div>
+
+    <div id="sync_status_box" style="font-size:12px; color:var(--text2); min-height:18px; margin-bottom:8px;"></div>
+
+    <div class="modal-actions" style="margin-top:8px;">
+      <button class="btn btn-ghost btn-full" onclick="hideSyncModal()">Đóng</button>
     </div>
   </div>
 </div>
@@ -1360,27 +1416,50 @@ function processImportText() {
   const lines = rawText.split('\n');
   const items = [];
   let errorLines = 0;
+  let currentHeaderMonth = null;
 
   for (let idx = 0; idx < lines.length; idx++) {
     const line = lines[idx].trim();
-    if (!line) continue;
+    if (!line || /^[-=_.]+$/.test(line)) continue;
 
-    // Match date at start of line: 1/4, 01/04, 1-4, 1/4/2026
+    // Nhận diện tiêu đề tháng kiểu "Tháng 10/2026" hoặc "Thang 10"
+    const mh = line.match(/^th[aá]ng\s+(\d{1,2})(?:\s*[/-]\s*\d{2,4})?$/i);
+    if (mh) {
+      const hm = parseInt(mh[1], 10);
+      if (hm >= 1 && hm <= 12) currentHeaderMonth = hm;
+      continue;
+    }
+
+    let d = null, mo = null, rest = '';
+
+    // Dạng 1: Có ngày/tháng trên dòng: "1/4 464", "01/04 55 + 36"
     const m = line.match(/^(\d{1,2})[/-](\d{1,2})(?:[/-]\d{2,4})?[\s:-]*(.*)$/);
-    if (!m) continue;
+    if (m) {
+      d = parseInt(m[1], 10);
+      mo = parseInt(m[2], 10);
+      rest = m[3].trim().toLowerCase();
+    } else if (currentHeaderMonth) {
+      // Dạng 2: Dưới tiêu đề "Tháng 10/2026", chỉ ghi ngày: "1 329+283+148", "4 nghỉ", "8"
+      const mDayOnly = line.match(/^(\d{1,2})(?:\s+(.+))?$/);
+      if (!mDayOnly) continue;
+      d = parseInt(mDayOnly[1], 10);
+      mo = currentHeaderMonth;
+      rest = (mDayOnly[2] || '').trim().toLowerCase();
+      // Nếu chỉ có số ngày trống (VD: "8" chưa ghi gì) thì bỏ qua để không tính nhầm là ngày bán
+      if (!rest) continue;
+    } else {
+      continue;
+    }
 
-    const d = parseInt(m[1], 10);
-    const mo = parseInt(m[2], 10);
     if (d < 1 || d > 31 || mo < 1 || mo > 12) {
       errorLines++;
       continue;
     }
 
     const ngayStr = String(d).padStart(2, '0') + '/' + String(mo).padStart(2, '0');
-    const rest = m[3].trim().toLowerCase();
 
     // Check nghỉ bán
-    if (/\b(nghi|ngh\u1ec9|off)\b/.test(rest)) {
+    if (/(?:^|\s)(nghi|ngh\u1ec9|off)(?:\s|$)/i.test(rest) || rest.includes('nghỉ') || rest.includes('nghi')) {
       items.push({ ngay: ngayStr, tm: 0, ck: 0, tong: 0, off: true });
       continue;
     }
@@ -3138,6 +3217,218 @@ function xuatCSVBoSungTatCa() {
   a.click();
   toast('Đã xuất file Excel (.CSV) toàn bộ 3 Quý (Q1, Q2, Q3)! 🎉', 'success');
 }
+
+// ============================================================
+// ĐỒNG BỘ 2 CHIỀU VỚI GOOGLE SHEETS (PC NHÀ <-> LAPTOP)
+// ============================================================
+const SYNC_URL_STORAGE_KEY = 'hnq_sync_url';
+let cachedSheetMonthTabs = {};
+
+function showSyncModal() {
+  const savedUrl = localStorage.getItem(SYNC_URL_STORAGE_KEY) || '';
+  const inp = document.getElementById('inp_sync_url');
+  if (inp) inp.value = savedUrl;
+  const lastSync = localStorage.getItem('hnq_last_sync') || '';
+  setSyncStatus(lastSync ? ('Lần đồng bộ gần nhất: ' + lastSync) : 'Chưa đồng bộ lần nào trên máy này.');
+  document.getElementById('gsheets_sync_modal').classList.add('active');
+}
+
+function hideSyncModal() {
+  document.getElementById('gsheets_sync_modal').classList.remove('active');
+}
+
+function saveSyncUrl(val) {
+  localStorage.setItem(SYNC_URL_STORAGE_KEY, (val || '').trim());
+}
+
+function getSyncUrl() {
+  const inp = document.getElementById('inp_sync_url');
+  const url = (inp && inp.value.trim()) || (localStorage.getItem(SYNC_URL_STORAGE_KEY) || '').trim();
+  if (!url) {
+    toast('Bạn cần dán Link Web App Apps Script trước nhé!', 'error');
+    return null;
+  }
+  if (!url.startsWith('https://script.google.com/')) {
+    toast('Link phải bắt đầu bằng https://script.google.com/...', 'error');
+    return null;
+  }
+  localStorage.setItem(SYNC_URL_STORAGE_KEY, url);
+  return url;
+}
+
+function setSyncStatus(msg, isError) {
+  const box = document.getElementById('sync_status_box');
+  if (!box) return;
+  box.style.color = isError ? 'var(--red)' : 'var(--green)';
+  box.textContent = msg;
+}
+
+async function pushToGoogleSheets() {
+  const url = getSyncUrl();
+  if (!url) return;
+
+  const btn = document.getElementById('btn_sync_push');
+  const oldLabel = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ Đang đẩy dữ liệu lên Google Sheets...';
+  setSyncStatus('Đang gửi dữ liệu lên Google Sheets...', false);
+
+  try {
+    autoSaveCurrentMonthToHistory();
+    const syncCash = document.getElementById('chk_sync_cash_tabs')?.checked ?? true;
+    const payload = {
+      action: 'push',
+      syncCashToTabs: syncCash,
+      data: {
+        hnq_data: localStorage.getItem('hnq_data') || '[]',
+        hnq_history: localStorage.getItem('hnq_history') || '[]',
+        hnq_quarter_history: localStorage.getItem('hnq_quarter_history') || '[]',
+        hnq_bosung_v3: localStorage.getItem('hnq_bosung_v3') || '{}'
+      }
+    };
+
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    const res = await resp.json();
+    if (!res.ok) throw new Error(res.error || 'Lỗi không xác định');
+
+    localStorage.setItem('hnq_last_sync', 'Đẩy lên lúc ' + (res.updatedAt || new Date().toLocaleString('vi-VN')));
+    setSyncStatus('✓ Đã đẩy toàn bộ dữ liệu lên Google Sheets lúc ' + (res.updatedAt || '') + '!', false);
+    toast('☁️ Đã đồng bộ dữ liệu lên Google Sheets thành công!', 'success');
+  } catch (err) {
+    setSyncStatus('✕ Lỗi đồng bộ: ' + err.message, true);
+    toast('Lỗi đồng bộ lên Google Sheets: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldLabel;
+  }
+}
+
+async function pullFromGoogleSheets() {
+  const url = getSyncUrl();
+  if (!url) return;
+
+  if (!confirm('Tải dữ liệu từ Google Sheets về sẽ cập nhật toàn bộ sổ, lịch sử tháng & quý trên máy này theo bản mới nhất trên mây. Tiếp tục?')) {
+    return;
+  }
+
+  const btn = document.getElementById('btn_sync_pull');
+  const oldLabel = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ Đang tải dữ liệu từ Google Sheets...';
+  setSyncStatus('Đang tải dữ liệu từ Google Sheets...', false);
+
+  try {
+    const resp = await fetch(url + '?action=pull');
+    const res = await resp.json();
+    if (!res.ok) throw new Error(res.error || 'Lỗi không xác định');
+
+    const cloud = res.data || {};
+    if (cloud.hnq_data && cloud.hnq_data !== '[]') {
+      localStorage.setItem('hnq_data', cloud.hnq_data);
+      data = JSON.parse(cloud.hnq_data);
+    }
+    if (cloud.hnq_history && cloud.hnq_history !== '[]') {
+      localStorage.setItem('hnq_history', cloud.hnq_history);
+    }
+    if (cloud.hnq_quarter_history && cloud.hnq_quarter_history !== '[]') {
+      localStorage.setItem('hnq_quarter_history', cloud.hnq_quarter_history);
+    }
+    if (cloud.hnq_bosung_v3 && cloud.hnq_bosung_v3 !== '{}') {
+      localStorage.setItem('hnq_bosung_v3', cloud.hnq_bosung_v3);
+    }
+
+    cachedSheetMonthTabs = res.monthSheets || {};
+    renderMonthTabsButtons();
+
+    repairHistoryAndData();
+    render();
+    renderQuy();
+    if (typeof renderBoSung === 'function') renderBoSung();
+
+    const syncNote = 'Tải về lúc ' + new Date().toLocaleString('vi-VN') + (res.updatedAt ? (' (bản lưu ' + res.updatedAt + ')') : '');
+    localStorage.setItem('hnq_last_sync', syncNote);
+    setSyncStatus('✓ ' + syncNote, false);
+    toast('⬇️ Đã tải toàn bộ dữ liệu từ Google Sheets về máy!', 'success');
+  } catch (err) {
+    setSyncStatus('✕ Lỗi tải dữ liệu: ' + err.message, true);
+    toast('Lỗi tải từ Google Sheets: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldLabel;
+  }
+}
+
+async function loadMonthTabsFromSheets() {
+  const url = getSyncUrl();
+  if (!url) return;
+  const box = document.getElementById('gsheets_month_tabs_list');
+  box.textContent = '⏳ Đang đọc các tab Tháng trên Google Sheets...';
+  try {
+    const resp = await fetch(url + '?action=pull');
+    const res = await resp.json();
+    if (!res.ok) throw new Error(res.error || 'Lỗi không xác định');
+    cachedSheetMonthTabs = res.monthSheets || {};
+    renderMonthTabsButtons();
+    toast('Đã quét xong các tab Tháng trên Google Sheets!', 'success');
+  } catch (err) {
+    box.textContent = '✕ Lỗi: ' + err.message;
+    toast('Không đọc được Google Sheets: ' + err.message, 'error');
+  }
+}
+
+function renderMonthTabsButtons() {
+  const box = document.getElementById('gsheets_month_tabs_list');
+  if (!box) return;
+  const keys = Object.keys(cachedSheetMonthTabs).sort();
+  if (!keys.length) {
+    box.textContent = 'Không tìm thấy tab dạng Thang_MM_YYYY nào trên Google Sheets.';
+    return;
+  }
+  box.innerHTML = keys.map(k => {
+    const info = cachedSheetMonthTabs[k];
+    return `<button class="btn btn-primary" style="padding:6px 10px; font-size:12px; background:#0284c7;" onclick="importMonthFromSheets('${k}')">📥 Nạp ${k} (${info.count} ngày)</button>`;
+  }).join('');
+}
+
+function importMonthFromSheets(tabName) {
+  const info = cachedSheetMonthTabs[tabName];
+  if (!info || !info.items || !info.items.length) {
+    toast('Tab ' + tabName + ' chưa có ngày nào được nhập dữ liệu!', 'error');
+    return;
+  }
+
+  const items = JSON.parse(JSON.stringify(info.items));
+  // Điền đủ ngày nghỉ cho tháng này
+  const maxDays = getDaysInMonth(info.year || 2026, info.month);
+  for (let day = 1; day <= maxDays; day++) {
+    const key = String(day).padStart(2, '0') + '/' + String(info.month).padStart(2, '0');
+    if (!items.some(r => r.ngay === key)) {
+      items.push({ ngay: key, tm: 0, ck: 0, tong: 0, off: true });
+    }
+  }
+
+  // Ghi đè các ngày của tháng này trong data
+  data = data.filter(r => !r.ngay || parseInt(r.ngay.split('/')[1], 10) !== info.month);
+  items.forEach(it => data.push(it));
+  save();
+
+  const sel = document.getElementById('sel_filter_thang');
+  render();
+  if (sel) {
+    sel.value = String(info.month);
+    render();
+  }
+  hideSyncModal();
+  toast('✓ Đã nạp ' + tabName + ' (' + info.count + ' ngày có số liệu) từ Google Sheets! 🎉', 'success');
+}
+
+document.getElementById('gsheets_sync_modal').addEventListener('click', function(e) {
+  if (e.target === this) hideSyncModal();
+});
 
 </script>
 </body>
