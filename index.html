@@ -1030,6 +1030,120 @@ function xoaDong(ngay) {
   save(); render();
 }
 
+// PHÂN BỔ TIỀN MẶT TỰ NHIÊN: LẺ HÀNG NGHÌN (KHÔNG TRÒN CHỤC/TRĂM NGHÌN) & KHÔNG TRÙNG NGÀY NÀO (CẢ TIỀN MẶT LẪN TỔNG NGÀY)
+function allocateNaturalCash(sellDays, tmCanBu) {
+  const n = sellDays.length;
+  if (n === 0) return [];
+  if (tmCanBu <= 0) return new Array(n).fill(0);
+  if (n === 1) return [tmCanBu];
+
+  const remainderOdd = tmCanBu % 1000;
+  const totalK = Math.floor(tmCanBu / 1000);
+
+  const weights = sellDays.map(r => getDayWeight(r.ngay));
+  const totalW = weights.reduce((a, b) => a + b, 0);
+  let tmK = [];
+  let sumK = 0;
+  for (let i = 0; i < n; i++) {
+    if (i === n - 1) {
+      tmK.push(Math.max(0, totalK - sumK));
+    } else {
+      const v = Math.max(1, Math.round((weights[i] / totalW) * totalK));
+      tmK.push(v);
+      sumK += v;
+    }
+  }
+  const drift = totalK - tmK.reduce((a, b) => a + b, 0);
+  if (drift !== 0) tmK[n - 1] += drift;
+
+  const ckK = sellDays.map(r => Math.round((r.ck || 0) / 1000));
+
+  // Tránh số quá tròn (đuôi 0k như 600k, 1.400k, 550k, 720k -> luôn lẻ hàng nghìn 1k..9k như 613k, 1.427k)
+  const isRoundK = (valK) => (valK % 10 === 0);
+
+  // Rải lệch nhẹ ngẫu nhiên có tổng = 0 giữa các cặp ngày
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1 + Math.floor(Math.random() * (n - 1))) % n;
+      const maxDelta = Math.min(27, Math.floor(tmK[i] * 0.15), Math.floor(tmK[j] * 0.15));
+      if (maxDelta >= 2) {
+        const d = (Math.floor(Math.random() * maxDelta) + 1) * (Math.random() < 0.5 ? 1 : -1);
+        if (tmK[i] + d > 0 && tmK[j] - d > 0) {
+          tmK[i] += d;
+          tmK[j] -= d;
+        }
+      }
+    }
+  }
+
+  function hasIssue(idx) {
+    const t = tmK[idx];
+    const tot = t + ckK[idx];
+    if (isRoundK(t) || isRoundK(tot)) return true;
+    for (let k = 0; k < n; k++) {
+      if (k === idx) continue;
+      if (tmK[k] === t) return true;
+      if (tmK[k] + ckK[k] === tot) return true;
+    }
+    return false;
+  }
+
+  function isValidPair(i, newTi, j, newTj) {
+    if (newTi <= 0 || newTj <= 0) return false;
+    const newToti = newTi + ckK[i];
+    const newTotj = newTj + ckK[j];
+    if (isRoundK(newTi) || isRoundK(newToti)) return false;
+    if (isRoundK(newTj) || isRoundK(newTotj)) return false;
+    if (newTi === newTj || newToti === newTotj) return false;
+    for (let k = 0; k < n; k++) {
+      if (k === i || k === j) continue;
+      if (tmK[k] === newTi || tmK[k] === newTj) return false;
+      const totK = tmK[k] + ckK[k];
+      if (totK === newToti || totK === newTotj) return false;
+    }
+    return true;
+  }
+
+  // Vòng sửa chống trùng & chống số tròn (luôn giữ tổng chính xác từng đồng)
+  if (totalK >= n * 15) {
+    const deltas = [];
+    for (let d = 1; d <= 65; d++) deltas.push(d, -d);
+
+    for (let iter = 0; iter < 150; iter++) {
+      let anyBad = false;
+      for (let i = 0; i < n; i++) {
+        if (!hasIssue(i)) continue;
+        anyBad = true;
+        let fixed = false;
+
+        const partners = [];
+        for (let j = 0; j < n; j++) if (j !== i) partners.push(j);
+        for (let a = partners.length - 1; a > 0; a--) {
+          const b = Math.floor(Math.random() * (a + 1));
+          [partners[a], partners[b]] = [partners[b], partners[a]];
+        }
+
+        for (const j of partners) {
+          for (const d of deltas) {
+            if (isValidPair(i, tmK[i] + d, j, tmK[j] - d)) {
+              tmK[i] += d;
+              tmK[j] -= d;
+              fixed = true;
+              break;
+            }
+          }
+          if (fixed) break;
+        }
+      }
+      if (!anyBad) break;
+    }
+  }
+
+  const result = tmK.map(k => k * 1000);
+  if (remainderOdd > 0) result[n - 1] += remainderOdd;
+  return result;
+}
+
 // BU TIEN MAT
 function buTienMat() {
   const target = parseFloat(document.getElementById('inp_target').value)||0;
@@ -1065,18 +1179,14 @@ function buTienMat() {
   const ngayLam = targetList.filter(r=>!r.off);
   if (!ngayLam.length) { toast('Không có ngày bán nào trong tháng này!', 'error'); return; }
   
-  const weights = ngayLam.map(r=>getDayWeight(r.ngay));
-  const totalW = weights.reduce((a,b)=>a+b,0);
-  let con=tmCanBu;
-  ngayLam.forEach((r,i)=>{
-    const alloc = i===ngayLam.length-1 ? con : Math.round(weights[i]/totalW*tmCanBu/1000)*1000;
-    con-=alloc;
-    r.tm = alloc; // GAN CHINH XAC, KHONG DUNG += DE TRANH CONG DON
+  const allocated = allocateNaturalCash(ngayLam, tmCanBu);
+  ngayLam.forEach((r, i) => {
+    r.tm = allocated[i];
     r.tong = r.tm + r.ck;
   });
   targetValue=target;
   save(); render(); 
-  toast('Đã bù chuẩn ' + fmtMoneyShort(tmCanBu) + ' tiền mặt. Tổng DT đạt đúng: ' + fmtMoneyShort(target) + '! 🎉', 'success');
+  toast('Đã bù chuẩn ' + fmtMoneyShort(tmCanBu) + ' tiền mặt lẻ tự nhiên (không trùng ngày). Tổng DT: ' + fmtMoneyShort(target) + '! 🎉', 'success');
 }
 
 // TU DONG LUU THANG DANG MO VAO LICH SU DE KHONG BI MAT KHI CHUYEN DOI
@@ -2528,18 +2638,11 @@ function allocateMonthDaysCash(nam, m, tongThang, existingDays) {
     return days;
   }
 
-  const weights = sellDays.map(r => getDayWeight(r.ngay));
-  const totalW = weights.reduce((a, b) => a + b, 0);
-  let remain = tongThang;
-
+  const allocated = allocateNaturalCash(sellDays, tongThang);
   sellDays.forEach((r, idx) => {
-    const alloc = (idx === sellDays.length - 1)
-      ? remain
-      : Math.round((weights[idx] / totalW * tongThang) / 1000) * 1000;
-    remain -= alloc;
-    r.tm = alloc;
+    r.tm = allocated[idx];
     r.ck = 0;
-    r.tong = alloc;
+    r.tong = allocated[idx];
   });
 
   return days;
