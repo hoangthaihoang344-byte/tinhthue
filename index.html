@@ -226,6 +226,19 @@
   .money.tm { color: #1d4ed8; }
   .money.ck { color: #059669; }
   .money.tong { color: var(--text); font-weight: 700; }
+  .editable-cell { cursor: pointer; border-radius: 6px; transition: background 0.12s; }
+  .editable-cell:hover { background: #dbeafe !important; text-decoration: underline dotted #2563eb; }
+  .btn-edit-row {
+    background: none; border: none; cursor: pointer;
+    color: var(--blue); font-size: 14px; padding: 2px 6px;
+    border-radius: 4px; transition: all 0.1s;
+  }
+  .btn-edit-row:hover { background: var(--blue-bg); }
+  .inline-edit-inp {
+    width: 110px !important; padding: 5px 8px !important;
+    font-size: 13px !important; font-family: 'JetBrains Mono', monospace !important;
+    border: 1.5px solid var(--blue) !important; background: #fff !important;
+  }
 
   .badge {
     display: inline-flex; align-items: center;
@@ -490,7 +503,14 @@
         <div class="card-body" style="padding-top: 8px;">
 
           <div id="tab_table" class="tab-content active">
-            <div class="data-table-wrap" style="max-height:560px; overflow-y:auto;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; padding:8px 10px; background:var(--surface2); border:1px solid var(--border); border-radius:8px;">
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <button class="btn btn-green" style="padding:7px 14px; font-size:12.5px;" onclick="luuVaoLichSu()">💾 Lưu tháng này</button>
+                <button class="btn btn-ghost" style="padding:7px 12px; font-size:12.5px;" onclick="xemLichSu()">📜 Mở tháng đã lưu</button>
+              </div>
+              <span style="font-size:11.5px; color:var(--text2);">💡 Bấm vào ô <strong>Tiền Mặt / Chuyển Khoản</strong> hoặc nút <strong>✏️</strong> để sửa từng ngày</span>
+            </div>
+            <div class="data-table-wrap" style="max-height:540px; overflow-y:auto;">
               <table id="main_table">
                 <thead>
                   <tr>
@@ -499,7 +519,7 @@
                     <th>Tiền Mặt</th>
                     <th>Chuyển Khoản</th>
                     <th>Tổng</th>
-                    <th></th>
+                    <th style="text-align:right;">Sửa / Xóa</th>
                   </tr>
                 </thead>
                 <tbody id="table_body">
@@ -1372,20 +1392,41 @@ function render() {
     tbody.innerHTML=`<tr><td colspan="6"><div class="empty-state"><div class="icon">📝</div><p>Chưa có dữ liệu cho tháng này. Nhập ngày và doanh thu bên trái để bắt đầu.</p></div></td></tr>`;
   } else {
     tbody.innerHTML = displayData.map(r=>{
+      if (editingNgay === r.ngay) {
+        const t = getDayType(r.ngay);
+        return `<tr style="background:#eff6ff;">
+          <td><strong>${r.ngay}</strong></td>
+          <td>${r.off ? '<span class="badge badge-off">😴 Nghỉ</span>' : dayLabel(t)}</td>
+          <td><input type="text" id="edit_tm_inp" class="inline-edit-inp" value="${r.off ? 0 : (r.tm || 0)}" placeholder="Tiền mặt" oninput="capNhatTongSua()" onkeydown="xuLyPhimSuaDong(event, '${r.ngay}')"></td>
+          <td><input type="text" id="edit_ck_inp" class="inline-edit-inp" value="${r.off ? 0 : (r.ck || 0)}" placeholder="CK (VD: 55+36)" oninput="capNhatTongSua()" onkeydown="xuLyPhimSuaDong(event, '${r.ngay}')"></td>
+          <td class="money tong" id="edit_tong_preview">${fmtMoney(r.off ? 0 : (r.tong || 0))}</td>
+          <td style="white-space:nowrap; text-align:right;">
+            <button class="btn btn-green" style="padding:4px 8px; font-size:11px;" onclick="luuSuaDong('${r.ngay}', false)" title="Lưu số tiền ngày này">✓ Lưu</button>
+            <button class="btn btn-ghost" style="padding:4px 7px; font-size:11px;" onclick="luuSuaDong('${r.ngay}', true)" title="Đánh dấu ngày nghỉ">😴 Nghỉ</button>
+            <button class="btn btn-ghost" style="padding:4px 7px; font-size:11px;" onclick="huySuaDong()" title="Hủy">✕</button>
+          </td>
+        </tr>`;
+      }
       if (r.off) return `<tr>
         <td><strong>${r.ngay}</strong></td>
         <td><span class="badge badge-off">😴 Nghỉ</span></td>
-        <td colspan="3" style="color:var(--text3); font-style:italic;">— Nghỉ bán —</td>
-        <td><button class="btn-delete" onclick="xoaDong('${r.ngay}')">✕</button></td>
+        <td colspan="3" class="editable-cell" style="color:var(--text3); font-style:italic;" onclick="batDauSuaDong('${r.ngay}', 'tm')" title="Bấm để mở bán & nhập tiền ngày này">— Nghỉ bán — <span style="font-size:11px; color:var(--blue);">(bấm để sửa)</span></td>
+        <td style="white-space:nowrap; text-align:right;">
+          <button class="btn-edit-row" onclick="batDauSuaDong('${r.ngay}', 'tm')" title="Sửa ngày này">✏️</button>
+          <button class="btn-delete" onclick="xoaDong('${r.ngay}')" title="Xóa ngày này">✕</button>
+        </td>
       </tr>`;
       const t=getDayType(r.ngay);
       return `<tr>
         <td><strong>${r.ngay}</strong></td>
         <td>${dayLabel(t)}</td>
-        <td class="money tm">${fmtMoney(r.tm)}</td>
-        <td class="money ck">${fmtMoney(r.ck)}</td>
+        <td class="money tm editable-cell" onclick="batDauSuaDong('${r.ngay}', 'tm')" title="Bấm để sửa Tiền Mặt">${fmtMoney(r.tm)}</td>
+        <td class="money ck editable-cell" onclick="batDauSuaDong('${r.ngay}', 'ck')" title="Bấm để sửa Chuyển Khoản">${fmtMoney(r.ck)}</td>
         <td class="money tong">${fmtMoney(r.tong)}</td>
-        <td><button class="btn-delete" onclick="xoaDong('${r.ngay}')">✕</button></td>
+        <td style="white-space:nowrap; text-align:right;">
+          <button class="btn-edit-row" onclick="batDauSuaDong('${r.ngay}', 'tm')" title="Sửa ngày này">✏️</button>
+          <button class="btn-delete" onclick="xoaDong('${r.ngay}')" title="Xóa ngày này">✕</button>
+        </td>
       </tr>`;
     }).join('');
   }
@@ -3532,6 +3573,82 @@ function importMonthFromSheets(tabName) {
 document.getElementById('gsheets_sync_modal').addEventListener('click', function(e) {
   if (e.target === this) hideSyncModal();
 });
+
+// ============================================================
+// SỬA TRỰC TIẾP TỪNG Ô NGÀY TRONG BẢNG KÊ DOANH THU
+// ============================================================
+var editingNgay = null;
+
+function parseInlineMoney(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s === '0') return 0;
+  // Hỗ trợ viết tắt cộng dồn như "55+36", "550", hoặc số đầy đủ "15.421.000" / "15421000"
+  const parts = s.split('+');
+  let total = 0;
+  for (let p of parts) {
+    p = p.trim().replace(/[.,\sđd]/gi, '');
+    if (!p) continue;
+    let val = parseFloat(p);
+    if (!isNaN(val) && val > 0) {
+      if (val < 10000) val = val * 1000;
+      total += val;
+    }
+  }
+  return Math.round(total);
+}
+
+function batDauSuaDong(ngay, focusField) {
+  editingNgay = ngay;
+  render();
+  setTimeout(() => {
+    const id = focusField === 'ck' ? 'edit_ck_inp' : 'edit_tm_inp';
+    const inp = document.getElementById(id);
+    if (inp) {
+      inp.focus();
+      inp.select();
+    }
+  }, 20);
+}
+
+function capNhatTongSua() {
+  const tmVal = parseInlineMoney(document.getElementById('edit_tm_inp')?.value);
+  const ckVal = parseInlineMoney(document.getElementById('edit_ck_inp')?.value);
+  const el = document.getElementById('edit_tong_preview');
+  if (el) el.textContent = fmtMoney(tmVal + ckVal);
+}
+
+function xuLyPhimSuaDong(e, ngay) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    luuSuaDong(ngay, false);
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    huySuaDong();
+  }
+}
+
+function luuSuaDong(ngay, isOff) {
+  const idx = data.findIndex(r => r.ngay === ngay);
+  if (idx < 0) { editingNgay = null; render(); return; }
+
+  if (isOff) {
+    data[idx] = { ngay, tm: 0, ck: 0, tong: 0, off: true };
+  } else {
+    const tmVal = parseInlineMoney(document.getElementById('edit_tm_inp')?.value);
+    const ckVal = parseInlineMoney(document.getElementById('edit_ck_inp')?.value);
+    data[idx] = { ngay, tm: tmVal, ck: ckVal, tong: tmVal + ckVal, off: false };
+  }
+
+  editingNgay = null;
+  save();
+  render();
+  toast('✓ Đã cập nhật ngày ' + ngay + '! Bấm "💾 Lưu tháng này" để chốt lại vào lịch sử.', 'success');
+}
+
+function huySuaDong() {
+  editingNgay = null;
+  render();
+}
 
 </script>
 </body>
