@@ -3484,6 +3484,25 @@ function setSyncStatus(msg, isError) {
   box.textContent = msg;
 }
 
+var detectedSyncApiVersion = 0;
+
+function normalizeSheetMonthTabs(rawTabs, apiVersion) {
+  const out = {};
+  const needSwap = !(apiVersion && apiVersion >= 2);
+  Object.keys(rawTabs || {}).forEach(k => {
+    const info = rawTabs[k];
+    if (!info) return;
+    const items = (info.items || []).map(it => {
+      if (it.off) return { ngay: it.ngay, tm: 0, ck: 0, tong: 0, off: true };
+      const tm = needSwap ? (Number(it.ck) || 0) : (Number(it.tm) || 0);
+      const ck = needSwap ? (Number(it.tm) || 0) : (Number(it.ck) || 0);
+      return { ngay: it.ngay, tm, ck, tong: tm + ck, off: false };
+    });
+    out[k] = { ...info, items };
+  });
+  return out;
+}
+
 async function pushToGoogleSheets() {
   const url = getSyncUrl();
   if (!url) return;
@@ -3496,7 +3515,23 @@ async function pushToGoogleSheets() {
 
   try {
     autoSaveCurrentMonthToHistory();
-    const syncCash = document.getElementById('chk_sync_cash_tabs')?.checked ?? true;
+    let syncCash = document.getElementById('chk_sync_cash_tabs')?.checked ?? true;
+
+    // Kiểm tra phiên bản Apps Script để bảo vệ công thức cột E (Chuyển Khoản) nếu người dùng đang chạy Apps Script v1
+    if (syncCash && detectedSyncApiVersion < 2) {
+      try {
+        const pingResp = await fetch(url + '?action=ping');
+        const pingJson = await pingResp.json();
+        detectedSyncApiVersion = Number(pingJson.apiVersion) || 1;
+      } catch (e) {
+        detectedSyncApiVersion = 1;
+      }
+    }
+    const skippedCashWrite = (syncCash && detectedSyncApiVersion < 2);
+    if (skippedCashWrite) {
+      syncCash = false;
+    }
+
     const payload = {
       action: 'push',
       syncCashToTabs: syncCash,
@@ -3517,7 +3552,10 @@ async function pushToGoogleSheets() {
     if (!res.ok) throw new Error(res.error || 'Lỗi không xác định');
 
     localStorage.setItem('hnq_last_sync', 'Đẩy lên lúc ' + (res.updatedAt || new Date().toLocaleString('vi-VN')));
-    setSyncStatus('✓ Đã đẩy toàn bộ dữ liệu lên Google Sheets lúc ' + (res.updatedAt || '') + '!', false);
+    const extraNote = skippedCashWrite
+      ? ' (Đã bảo vệ cột E công thức — cập nhật Apps Script v2 nếu muốn tự điền cột D Tiền Mặt)'
+      : '';
+    setSyncStatus('✓ Đã đẩy toàn bộ dữ liệu lên Google Sheets lúc ' + (res.updatedAt || '') + '!' + extraNote, false);
     toast('☁️ Đã đồng bộ dữ liệu lên Google Sheets thành công!', 'success');
   } catch (err) {
     setSyncStatus('✕ Lỗi đồng bộ: ' + err.message, true);
@@ -3562,7 +3600,8 @@ async function pullFromGoogleSheets() {
       localStorage.setItem('hnq_bosung_v3', cloud.hnq_bosung_v3);
     }
 
-    cachedSheetMonthTabs = res.monthSheets || {};
+    detectedSyncApiVersion = Number(res.apiVersion) || 1;
+    cachedSheetMonthTabs = normalizeSheetMonthTabs(res.monthSheets || {}, detectedSyncApiVersion);
     renderMonthTabsButtons();
 
     repairHistoryAndData();
@@ -3592,7 +3631,8 @@ async function loadMonthTabsFromSheets() {
     const resp = await fetch(url + '?action=pull');
     const res = await resp.json();
     if (!res.ok) throw new Error(res.error || 'Lỗi không xác định');
-    cachedSheetMonthTabs = res.monthSheets || {};
+    detectedSyncApiVersion = Number(res.apiVersion) || 1;
+    cachedSheetMonthTabs = normalizeSheetMonthTabs(res.monthSheets || {}, detectedSyncApiVersion);
     renderMonthTabsButtons();
     toast('Đã quét xong các tab Tháng trên Google Sheets!', 'success');
   } catch (err) {
